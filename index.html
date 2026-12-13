@@ -712,22 +712,27 @@ let loaded=false,lastGate=null,rt=null;
 function inviteLink(){return location.origin+location.pathname+'#join-'+joinCode}
 const b64u=x=>{const p='='.repeat((4-x.length%4)%4);const b=atob((x+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
 function gateOut(fn){lastGate=fn;document.body.classList.add('out');applyLang();$('#main').innerHTML=`<div class="gate"><svg class="plate xl" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="#f4eee6" stroke="#d9cdbf" stroke-width="2"/><circle cx="50" cy="50" r="33" fill="#e9e0d4"/><path d="M26 50c0-14 11-23 24-23s24 9 24 23-11 21-24 21-24-7-24-21z" fill="#b9552f"/><circle cx="42" cy="46" r="3" fill="#4b5d23"/><circle cx="58" cy="54" r="3" fill="#4b5d23"/></svg>${fn()}</div>`}
-function showSignIn(){let sentTo='';
+function showSignIn(){let mode='in',em='';
+ const T=k=>({in:AR()?'تسجيل الدخول':'Sign in',up:AR()?'إنشاء حساب':'Create account',pw:AR()?'كلمة المرور (6 أحرف على الأقل)':'Password (at least 6 characters)',
+  sw:mode==='in'?(AR()?'جديد هنا؟ أنشئ حساباً':'New here? Create an account'):(AR()?'عندك حساب؟ سجّل الدخول':'Have an account? Sign in'),
+  bad:AR()?'البريد أو كلمة المرور غير صحيحة.':'Email or password is wrong.',ex:AR()?'هذا البريد مسجّل. سجّل الدخول بدلاً من ذلك.':'That email already has an account. Sign in instead.',
+  gen:AR()?'حدث خطأ، حاول مرة أخرى.':'Something went wrong, please try again.'})[k];
  const draw=()=>{const l=L();return`<h2>${esc(l.appName)}</h2><p>${esc(l.welcome)}</p><div class="card">
- <form id="si"><label class="f" for="si_e" style="margin-top:0">${esc(l.emailL)}</label><input class="fi" id="si_e" type="email" dir="ltr" autocomplete="email" inputmode="email" required value="${esc(sentTo)}">
- <button class="btn p" style="width:100%;margin-top:10px">${esc(l.sendLink)}</button></form>
+ <form id="si"><label class="f" for="si_e" style="margin-top:0">${esc(l.emailL)}</label><input class="fi" id="si_e" type="email" dir="ltr" autocomplete="email" inputmode="email" required value="${esc(em)}">
+ <label class="f" for="si_p">${esc(T('pw'))}</label><input class="fi" id="si_p" type="password" dir="ltr" minlength="6" required autocomplete="${mode==='in'?'current-password':'new-password'}">
+ <button class="btn p" style="width:100%;margin-top:10px">${esc(T(mode))}</button></form>
  <div id="si_msg"></div>
- <form id="otp" style="display:${sentTo?'block':'none'}"><label class="f" for="si_c">${esc(AR()?'أو اكتب الرمز من البريد':'Or type the code from the email')}</label><input class="fi" id="si_c" inputmode="numeric" autocomplete="one-time-code" dir="ltr"><button class="btn sm" style="margin-top:8px">${esc(AR()?'دخول':'Sign in')}</button></form></div>`};
- gateOut(draw);bind();
+ <button class="btn sm" id="si_sw" type="button" style="margin-top:10px">${esc(T('sw'))}</button></div>`};
  function bind(){
-  $('#si').addEventListener('submit',async e=>{e.preventDefault();const em=$('#si_e').value.trim();if(!em)return;const btn=e.target.querySelector('button');btn.disabled=true;
-   const {error}=await sb.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.origin+location.pathname}});
-   btn.disabled=false;if(error){$('#si_msg').innerHTML=`<div class="warn">${esc(L().linkErr)}</div>`;return}
-   sentTo=em;$('#si_msg').innerHTML=`<div class="note">${esc(L().linkSent(em))}</div>`;$('#otp').style.display='block'});
-  $('#otp').addEventListener('submit',async e=>{e.preventDefault();const c=$('#si_c').value.replace(/\s/g,'');if(!c||!sentTo)return;
-   const {error}=await sb.auth.verifyOtp({email:sentTo,token:c,type:'email'});if(error){$('#si_msg').innerHTML=`<div class="warn">${esc(AR()?'الرمز غير صحيح أو منتهي.':'That code is wrong or has expired.')}</div>`;return}location.reload()})}
- lastGate=()=>{const h=draw();$('#main').innerHTML=`<div class="gate">${h}</div>`;bind();return h};
- lastGate=(f=>()=>{applyLang();$('#main').querySelector('.gate').innerHTML=draw();bind()})();}
+  $('#si_sw').addEventListener('click',()=>{em=$('#si_e').value.trim();mode=mode==='in'?'up':'in';lastGate()});
+  $('#si').addEventListener('submit',async e=>{e.preventDefault();em=$('#si_e').value.trim();const pw=$('#si_p').value;if(!em||!pw)return;const btn=e.target.querySelector('button');btn.disabled=true;
+   const r=mode==='in'?await sb.auth.signInWithPassword({email:em,password:pw}):await sb.auth.signUp({email:em,password:pw});
+   btn.disabled=false;const msg=t=>$('#si_msg').innerHTML=`<div class="warn">${esc(t)}</div>`;
+   if(r.error){const m=(r.error.message||'').toLowerCase();msg(m.includes('already')?T('ex'):m.includes('invalid')?T('bad'):T('gen')+' ('+r.error.message+')');return}
+   if(!r.data.session){msg(T('gen'));return}
+   location.reload()})}
+ gateOut(draw);bind();
+ lastGate=()=>{applyLang();$('#main').querySelector('.gate').innerHTML=draw();bind()};}
 function showSetup(code){
  const draw=()=>{const l=L();return code?`<h2>${esc(l.appName)}</h2><p>${esc(l.joiningAs)}</p><div class="card"><form id="jf"><label class="f" for="nm" style="margin-top:0">${esc(l.yourName)}</label><input class="fi" id="nm" placeholder="${esc(l.namePh)}" required><button class="btn p" style="width:100%;margin-top:10px">${esc(l.joinBtn)}</button></form><div id="sm"></div></div>`
  :`<h2>${esc(l.appName)}</h2><p>${esc(l.welcome)}</p><div class="card"><label class="f" for="nm" style="margin-top:0">${esc(l.yourName)}</label><input class="fi" id="nm" placeholder="${esc(l.namePh)}">

@@ -715,10 +715,10 @@ function gateOut(fn){lastGate=fn;document.body.classList.add('out');applyLang();
 function showSignIn(){let mode='in',em='';
  const T=k=>({in:AR()?'تسجيل الدخول':'Sign in',up:AR()?'إنشاء حساب':'Create account',pw:AR()?'كلمة المرور (6 أحرف على الأقل)':'Password (at least 6 characters)',
   sw:mode==='in'?(AR()?'جديد هنا؟ أنشئ حساباً':'New here? Create an account'):(AR()?'عندك حساب؟ سجّل الدخول':'Have an account? Sign in'),
-  bad:AR()?'البريد أو كلمة المرور غير صحيحة.':'Email or password is wrong.',ex:AR()?'هذا البريد مسجّل. سجّل الدخول بدلاً من ذلك.':'That email already has an account. Sign in instead.',
+  bad:AR()?'اسم المستخدم أو كلمة المرور غير صحيحة.':'Username or password is wrong.',ex:AR()?'اسم المستخدم مأخوذ. سجّل الدخول أو اختر اسماً آخر.':'That username is taken. Sign in or pick another.',
   gen:AR()?'حدث خطأ، حاول مرة أخرى.':'Something went wrong, please try again.'})[k];
  const draw=()=>{const l=L();return`<h2>${esc(l.appName)}</h2><p>${esc(l.welcome)}</p><div class="card">
- <form id="si"><label class="f" for="si_e" style="margin-top:0">${esc(l.emailL)}</label><input class="fi" id="si_e" type="email" dir="ltr" autocomplete="email" inputmode="email" required value="${esc(em)}">
+ <form id="si"><label class="f" for="si_e" style="margin-top:0">${esc(AR()?'اسم المستخدم':'Username')}</label><input class="fi" id="si_e" dir="ltr" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" required pattern="[A-Za-z0-9_.-]{3,30}" value="${esc(em)}"><p class="hint">${esc(AR()?'أحرف إنجليزية أو أرقام، بدون مسافات':'Letters or numbers, no spaces')}</p>
  <label class="f" for="si_p">${esc(T('pw'))}</label><input class="fi" id="si_p" type="password" dir="ltr" minlength="6" required autocomplete="${mode==='in'?'current-password':'new-password'}">
  <button class="btn p" style="width:100%;margin-top:10px">${esc(T(mode))}</button></form>
  <div id="si_msg"></div>
@@ -726,7 +726,8 @@ function showSignIn(){let mode='in',em='';
  function bind(){
   $('#si_sw').addEventListener('click',()=>{em=$('#si_e').value.trim();mode=mode==='in'?'up':'in';lastGate()});
   $('#si').addEventListener('submit',async e=>{e.preventDefault();em=$('#si_e').value.trim();const pw=$('#si_p').value;if(!em||!pw)return;const btn=e.target.querySelector('button');btn.disabled=true;
-   const r=mode==='in'?await sb.auth.signInWithPassword({email:em,password:pw}):await sb.auth.signUp({email:em,password:pw});
+   const u=em.toLowerCase().replace(/[^a-z0-9_.-]/g,'');if(u.length<3)return;const mail=u+'@users.sufra-kitchen.app';
+   const r=mode==='in'?await sb.auth.signInWithPassword({email:mail,password:pw}):await sb.auth.signUp({email:mail,password:pw,options:{data:{username:u}}});
    btn.disabled=false;const msg=t=>$('#si_msg').innerHTML=`<div class="warn">${esc(t)}</div>`;
    if(r.error){const m=(r.error.message||'').toLowerCase();msg(m.includes('already')?T('ex'):m.includes('invalid')?T('bad'):T('gen')+' ('+r.error.message+')');return}
    if(!r.data.session){msg(T('gen'));return}

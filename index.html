@@ -60,6 +60,9 @@ nav.bot a[aria-current]{color:var(--ol);font-weight:600}
 .tonight .m{font-size:14px;color:var(--mute)}
 .tonight .row .btn{flex:1}
 .plate{width:72px;height:72px;display:block;flex:none}
+img.plate{object-fit:cover;border-radius:50%;aspect-ratio:1;border:2px solid #d9cdbf;background:#e9e0d4}
+.lo{font-size:12px;padding:2px 12px;min-height:30px;margin-top:6px;border-radius:999px;width:auto;font-weight:500}
+.gi .home{flex:none;min-width:40px;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
 .plate.xl{width:min(120px,28vw);height:auto}
 .plate.lg{width:min(150px,36vw);height:auto}
 .stat{display:flex;gap:14px;align-items:center;background:var(--sf);border-radius:14px;padding:12px 14px;margin-bottom:10px}
@@ -319,7 +322,7 @@ const S=JSON.parse(JSON.stringify(DEF));
 const LS='sufra.v1';
 const hasLocal={};
 const clone=o=>JSON.parse(JSON.stringify(o));
-function normPlan(p){const days={},dec=Object.assign({},p&&p.dec);for(const k in (p&&p.days)||{}){const v=p.days[k];if(typeof v==='string')days[k]=v;else if(v&&typeof v==='object'){const id=v.d||v.l||v.b;if(id)days[k]=id}}return{days,dec}}
+function normPlan(p){const days={},dec=Object.assign({},p&&p.dec),lo=Object.assign({},p&&p.lo);for(const k in (p&&p.days)||{}){const v=p.days[k];if(typeof v==='string')days[k]=v;else if(v&&typeof v==='object'){const id=v.d||v.l||v.b;if(id)days[k]=id}}return{days,dec,lo}}
 function normPrefs(p){const o=Object.assign(clone(DEF.prefs),p||{});if(p&&p.lang&&!hasLocal.me)S.me.lang=p.lang;delete o.lang;delete o.hide;if(!(p&&p.v>=2)){o.adults=3;o.kids=1;o.ws=1;o.v=2;delete o.people}if(!Array.isArray(o.avoid))o.avoid=[];if(!Array.isArray(o.favs))o.favs=[];if(!Array.isArray(o.hidden))o.hidden=[];return o}
 function normCustom(r){if(!r)return r;if(!r.cat)r.cat=guessCat(r);delete r.meal;return r}
 function guessCat(r){const t=(r.name+' '+r.ing.map(i=>i[2]).join(' ')).toLowerCase();if(/chicken|دجاج/.test(t))return'chicken';if(/beef|lamb|mutton|veal|kofta|لحم|غنم/.test(t))return'meat';if(/fish|salmon|shrimp|prawn|tuna|hammour|سمك|روبيان|جمبري/.test(t))return'fish';if(r.meal==='s'||/cake|cookie|pudding|sweet|dessert|syrup|حلو|كيك/.test(t))return'sweet';return'veg'}
@@ -369,7 +372,8 @@ function fmtQ(q,u){if(!q)return'';
  if(best[0]===1){w++;best=FR[0]}if(w>=10){w=Math.round(q);best=FR[0]}
  const n=(w||'')+best[1];return (n||'0')+(u?' '+uName(u)+(!AR()&&u==='clove'&&q>1?'s':''):'')}
 function shade(hex,p){const n=parseInt(hex.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;const t=p<0?0:255,a=Math.abs(p);r=Math.round((t-r)*a+r);g=Math.round((t-g)*a+g);b=Math.round((t-b)*a+b);return'rgb('+r+','+g+','+b+')'}
-function plate(r,cls){const c=/^#[0-9a-f]{6}$/i.test(r?.color||'')?r.color:'#b5793a';const h=String(r?.id||'x').split('').reduce((a,ch)=>a+ch.charCodeAt(0),0);
+let PH={};
+function plate(r,cls){if(r&&PH[r.id])return`<img class="plate ${cls||''}" src="${esc(PH[r.id])}" alt="">`;const c=/^#[0-9a-f]{6}$/i.test(r?.color||'')?r.color:'#b5793a';const h=String(r?.id||'x').split('').reduce((a,ch)=>a+ch.charCodeAt(0),0);
  const dots=[0,1,2,3,4].map(i=>{const a=(h*37+i*72)%360*Math.PI/180,rr=10+(h*(i+3))%9;return`<circle cx="${(50+Math.cos(a)*rr).toFixed(1)}" cy="${(48+Math.sin(a)*rr*.8).toFixed(1)}" r="${2.2+(i%2)}" fill="${i%2?'#4f8a3c':shade(c,-.35)}"/>`}).join('');
  return`<svg class="plate ${cls||''}" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="#f4eee6" stroke="#d9cdbf" stroke-width="2"/><circle cx="50" cy="50" r="33" fill="#e9e0d4"/><path d="M26 50c0-14 11-23 24-23s24 9 24 23-11 21-24 21-24-7-24-21z" fill="${c}"/><path d="M31 44c4-8 11-12 19-12" stroke="${shade(c,.35)}" stroke-width="4" fill="none" stroke-linecap="round"/>${dots}</svg>`}
 const timeTxt=m=>{const l=L();return m>=60?Math.floor(m/60)+' '+l.h+(m%60?' '+m%60+' '+l.min:''):m+' '+l.min};
@@ -423,11 +427,11 @@ function applyLang(){const ar=AR();document.documentElement.lang=ar?'ar':'en';do
 function route(){let h=location.hash.slice(1);if(h==='recipes')h='library';view=VIEWS.includes(h)?h:'today';document.querySelectorAll('nav.bot a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.v===view));render();window.scrollTo(0,0)}
 function render(){if(!hid){if(lastGate)lastGate();return}applyLang();const m=$('#main');m.innerHTML=view==='plan'?vPlan():view==='library'?vLibrary():view==='grocery'?vGrocery():vToday()}
 
-function vToday(){const l=L(),t=todayS(),id=S.plan.days[t],r=id&&getR(id);const wk=weekDays(0);
+function vToday(){const l=L(),t=todayS(),id=S.plan.days[t],lo0=!id&&loOf(t),r=(id&&getR(id))||lo0;const wk=weekDays(0);
  const filled=wk.filter(d=>S.plan.days[d]&&getR(S.plan.days[d])).length;
- const g=buildList(0);const left=g.items.filter(i=>!(S.me.hide&&i.a==='X')&&!isChecked(0,i.k)).length;
+ const g=buildList(0);const left=g.items.filter(i=>!(S.me.hide&&i.a==='X')&&!isChecked(0,i.k)&&!(S.groc.pantry||[]).includes(i.n.toLowerCase())).length;
  return`<div class="wrap"><section class="sec">${sugHtml()}<div class="tonight">
- ${r?`<div class="top">${plate(r,'xl')}<div><div class="k">${esc(l.tonight)} · ${esc(fmtDay(t,{weekday:'long'}))}</div><h2>${esc(rName(r))}</h2><div class="m">${timeTxt(r.min)} · ${esc(hh())}</div></div></div>
+ ${r?`<div class="top">${plate(r,'xl')}<div><div class="k">${esc(l.tonight)} · ${esc(fmtDay(t,{weekday:'long'}))}</div><h2>${lo0?'🍲 '+esc(AR()?'بقايا':'Leftovers')+': ':''}${esc(rName(r))}</h2><div class="m">${timeTxt(r.min)} · ${esc(hh())}</div></div></div>
  <div class="row"><button class="btn t" data-open="${esc(r.id)}">${esc(l.cook)}</button>${owner?`<button class="btn o" data-swap="${t}">${esc(l.swap)}</button>`:`<button class="btn o" data-pick="${t}">${esc(l.suggestDish)}</button>${voted(t,r.id)?'':`<button class="btn o" data-agree="${t}|${esc(r.id)}">${esc(AR()?'موافق 👍':'Agree 👍')}</button><button class="btn o" data-deny="${t}|${esc(r.id)}">${esc(AR()?'لا أريده':'Say no')}</button>`}`}</div>`
  :`<div class="top"><svg class="plate xl" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="none" stroke="currentColor" stroke-opacity=".3" stroke-width="3" stroke-dasharray="6 6"/><path d="M50 36v28M36 50h28" stroke="currentColor" stroke-opacity=".4" stroke-width="4" stroke-linecap="round"/></svg><div><div class="k">${esc(l.tonight)} · ${esc(fmtDay(t,{weekday:'long'}))}</div><h2 style="font-size:22px">${esc(l.nothing)}</h2></div></div>
  <div class="row">${owner?`<button class="btn t" data-swap="${t}">${esc(AR()?'اقترح عليّ طبقاً':'Surprise me')}</button><button class="btn o" data-pick="${t}">${esc(l.pick)}</button>`:`<button class="btn t" data-pick="${t}">${esc(l.suggestDish)}</button>`}</div>`}
@@ -443,8 +447,9 @@ function vPlan(){const l=L(),wk=weekDays(wOff),t=todayS();
  const lbl=fmtDay(wk[0],{day:'numeric',month:'short'})+' – '+fmtDay(wk[6],{day:'numeric',month:'short'});
  return`<div class="wrap"><div class="wk"><button class="ib" data-w="-1" aria-label="Previous week"><span class="flip">‹</span></button><h3>${esc(lbl)}</h3><button class="ib" data-w="1" aria-label="Next week"><span class="flip">›</span></button></div>
  <div class="row" style="padding-bottom:10px">${owner?`<button class="btn p sm" data-fill="${wOff}">${esc(l.fillShort)}</button><button class="btn o sm" data-clear="${wOff}">${esc(l.clearWeek)}</button>`:''}${wOff?`<button class="btn sm" data-w0>${esc(l.backThisWeek)}</button>`:''}</div>
- ${wk.map(d=>{const r=S.plan.days[d]&&getR(S.plan.days[d]);return`<div class="day${d===t?' today':''}"><div class="dn">${esc(fmtDay(d,{weekday:'long'}))}<small>${esc(fmtDay(d,{day:'numeric',month:'short'}))}</small></div>
- <button class="slot${r?'':' e'}" data-pick="${d}">${r?plate(r)+`<span><b>${esc(rName(r))}</b><br><small style="color:var(--mute)">${esc(catName(r.cat))} · ${timeTxt(r.min)}</small></span>`:`<span class="dot">+</span><b>${esc(l.add)}</b>`}</button></div>`}).join('')}</div>`}
+ ${wk.map(d=>{const r=S.plan.days[d]&&getR(S.plan.days[d]),lo=!r&&loOf(d),ex=r&&(S.plan.lo||{})[nextDay(d)]===d;return`<div class="day${d===t?' today':''}"><div class="dn">${esc(fmtDay(d,{weekday:'long'}))}<small>${esc(fmtDay(d,{day:'numeric',month:'short'}))}</small></div>
+ <div style="flex:1;min-width:0"><button class="slot${r||lo?'':' e'}" data-pick="${d}" style="width:100%">${r?plate(r)+`<span><b>${esc(rName(r))}</b><br><small style="color:var(--mute)">${esc(catName(r.cat))} · ${timeTxt(r.min)}${ex?' · '+esc(AR()?'كمية مضاعفة':'cook double'):''}</small></span>`:lo?plate(lo)+`<span><b>🍲 ${esc(AR()?'بقايا':'Leftovers')}: ${esc(rName(lo))}</b><br><small style="color:var(--mute)">${esc(AR()?'من الأمس، لا طبخ اليوم':'From yesterday, no cooking tonight')}</small></span>`:`<span class="dot">+</span><b>${esc(l.add)}</b>`}</button>
+ ${r&&owner?`<button class="btn ${ex?'p':'o'} sm lo" data-lo="${d}" aria-pressed="${!!ex}">${ex?'✓ ':''}${esc(AR()?'كمية إضافية للغد':'Extra for leftovers')}</button>`:''}</div></div>`}).join('')}</div>`}
 
 function filtered(){const q=rq.toLowerCase();return allR().filter(r=>{
  if(rf!=='all'&&r.cat!==rf)return false;if(rtime==='30'&&r.min>30)return false;if(rtime==='60'&&r.min>60)return false;if(rtime==='long'&&r.min<=60)return false;if(rnoav&&avoidHit(r))return false;if(rtag==='fav'&&!S.prefs.favs.includes(r.id))return false;if(rtag==='mine'&&!S.custom[r.id])return false;
@@ -466,7 +471,7 @@ const rCard=r=>{const l=L(),av=avoidHit(r);return`<button class="rc" data-open="
 
 // ---------- Grocery ----------
 function buildList(off){const items={};let meals=0;const ppl=portions();
- weekDays(off).forEach(d=>{const r=S.plan.days[d]&&getR(S.plan.days[d]);if(!r)return;meals++;const f=ppl/(r.serves||1);
+ weekDays(off).forEach(d=>{const r=S.plan.days[d]&&getR(S.plan.days[d]);if(!r)return;meals++;const f=ppl/(r.serves||1)*((S.plan.lo||{})[nextDay(d)]===d?2:1);
   r.ing.forEach(([q,u,n,a])=>{const k=(n+'|'+u).toLowerCase();const it=items[k]||(items[k]={k,n,u,a:AISLES.en[a]?a:'O',q:0,from:[],r});it.q+=(+q||0)*f;if(!it.from.includes(r))it.from.push(r)})});
  return{items:Object.values(items),meals}}
 const wkKey=off=>weekDays(off)[0];
@@ -474,26 +479,35 @@ const isChecked=(off,k)=>!!S.groc.checked[wkKey(off)]?.[k];
 function gQty(it){if(!it.q)return'';if(['','bunch','can','clove','head','stick'].includes(it.u)){const n=Math.ceil(it.q-0.05);if(AR())return n+(it.u?' '+uName(it.u):'');return n+(it.u?' '+it.u+(n>1?(it.u==='bunch'?'es':'s'):''):'')}return fmtQ(it.q,it.u)}
 function vGrocery(){const l=L(),{items,meals}=buildList(gOff),wk=weekDays(gOff),hide=S.me.hide,A=AISLES[AR()?'ar':'en'];
  const lbl=fmtDay(wk[0],{day:'numeric',month:'short'})+' – '+fmtDay(wk[6],{day:'numeric',month:'short'});
- const shown=items.filter(i=>!(hide&&i.a==='X'));const groups={};shown.forEach(i=>(groups[i.a]=groups[i.a]||[]).push(i));
+ const pan=S.groc.pantry||[],atHome=i=>pan.includes(i.n.toLowerCase());const all0=items.filter(i=>!(hide&&i.a==='X'));const homeItems=all0.filter(atHome);const shown=all0.filter(i=>!atHome(i));const groups={};shown.forEach(i=>(groups[i.a]=groups[i.a]||[]).push(i));
  const left=shown.filter(i=>!isChecked(gOff,i.k)).length;const ex=S.groc.extras;
  return`<div class="wrap"><div class="wk"><button class="ib" data-g="-1" aria-label="Previous week"><span class="flip">‹</span></button><h3>${esc(lbl)}</h3><button class="ib" data-g="1" aria-label="Next week"><span class="flip">›</span></button></div>
  ${meals?`<div class="stat"><strong>${left}</strong><div class="sp">${esc(l.itemsLeft(left,shown.length,meals))}</div></div>
- <div class="row"><button class="btn sm" data-copy>${esc(l.copy)}</button><button class="btn o sm" data-hide>${esc(hide?l.showStaples:l.hideStaples)}</button><button class="btn o sm" data-uncheck>${esc(l.untick)}</button></div>
- ${AORDER.split('').filter(a=>groups[a]).map(a=>`<div class="aisle"><h4>${esc(A[a])}</h4>${groups[a].sort((x,y)=>iName(x.n,x.r).localeCompare(iName(y.n,y.r),loc())).map(i=>{const c=isChecked(gOff,i.k);const id='g_'+i.k.replace(/[^a-z0-9]/g,'_');return`<div class="gi${c?' done':''}"><input type="checkbox" id="${esc(id)}" data-gk="${esc(i.k)}"${c?' checked':''}><label for="${esc(id)}"><span><span class="q">${esc(gQty(i))}</span> ${esc(iName(i.n,i.r))}${isSwap(i.n)?` <span class="tag sw">${esc(l.dairyFree)}</span>`:''}</span><small>${esc(i.from.map(rName).join((AR()?'، ':', ')))}</small></label></div>`}).join('')}</div>`).join('')}`
+ <div class="row"><a class="btn t sm" href="${esc(waLink((AR()?'🛒 قائمة المشتريات':'🛒 Grocery list')+' · '+lbl+'\n\n'+listText()))}" target="_blank" rel="noopener">${esc(AR()?'أرسل عبر واتساب':'Send on WhatsApp')}</a><button class="btn sm" data-copy>${esc(l.copy)}</button><button class="btn o sm" data-hide>${esc(hide?l.showStaples:l.hideStaples)}</button><button class="btn o sm" data-uncheck>${esc(l.untick)}</button></div>
+ ${AORDER.split('').filter(a=>groups[a]).map(a=>`<div class="aisle"><h4>${esc(A[a])}</h4>${groups[a].sort((x,y)=>iName(x.n,x.r).localeCompare(iName(y.n,y.r),loc())).map(i=>{const c=isChecked(gOff,i.k);const id='g_'+i.k.replace(/[^a-z0-9]/g,'_');return`<div class="gi${c?' done':''}"><input type="checkbox" id="${esc(id)}" data-gk="${esc(i.k)}"${c?' checked':''}><label for="${esc(id)}"><span><span class="q">${esc(gQty(i))}</span> ${esc(iName(i.n,i.r))}${isSwap(i.n)?` <span class="tag sw">${esc(l.dairyFree)}</span>`:''}</span><small>${esc(i.from.map(rName).join((AR()?'، ':', ')))}</small></label><button class="home" data-home="${esc(i.n.toLowerCase())}" aria-label="${esc(AR()?'عندي في البيت':'I have this at home')}" title="${esc(AR()?'عندي في البيت':'I have this at home')}">🏠</button></div>`}).join('')}</div>`).join('')}`
  :`<div class="empty-st">${esc(l.emptyGroc)}<div class="row" style="justify-content:center;margin-top:12px"><a class="btn p" href="#plan">${esc(l.goPlan)}</a></div></div>`}
+ ${homeItems.length?`<div class="aisle"><h4>🏠 ${esc(AR()?'موجود في البيت':'Already at home')} · ${homeItems.length}</h4><p class="hint" style="margin-top:0">${esc(AR()?'لن تظهر في القائمة حتى تضغط «أحتاجه».':'These stay off the list until you tap Need it.')}</p>${homeItems.map(i=>`<div class="gi done"><label><span>${esc(iName(i.n,i.r))}</span></label><button class="btn o sm" data-nohome="${esc(i.n.toLowerCase())}">${esc(AR()?'أحتاجه':'Need it')}</button></div>`).join('')}</div>`:''}
  <div class="aisle"><h4>${esc(l.extra)}</h4>${ex.map(x=>`<div class="gi${x.done?' done':''}"><input type="checkbox" id="x_${esc(x.id)}" data-xk="${esc(x.id)}"${x.done?' checked':''}><label for="x_${esc(x.id)}"><span>${esc(x.text)}</span></label><button class="ib" data-xdel="${esc(x.id)}" aria-label="${esc(l.del)} ${esc(x.text)}">✕</button></div>`).join('')}
  <form class="addx" id="addx"><input id="xin" placeholder="${esc(l.extraPh)}" aria-label="${esc(l.extra)}"><button class="btn p">${esc(l.addBtn)}</button></form></div>
  <p class="status">${esc(l.scaledFor(hh()))}</p></div>`}
-function listText(){const {items}=buildList(gOff),A=AISLES[AR()?'ar':'en'],lines=[],groups={};items.filter(i=>!(S.me.hide&&i.a==='X')&&!isChecked(gOff,i.k)).forEach(i=>(groups[i.a]=groups[i.a]||[]).push(i));
+function listText(){const {items}=buildList(gOff),A=AISLES[AR()?'ar':'en'],lines=[],groups={};items.filter(i=>!(S.me.hide&&i.a==='X')&&!isChecked(gOff,i.k)&&!(S.groc.pantry||[]).includes(i.n.toLowerCase())).forEach(i=>(groups[i.a]=groups[i.a]||[]).push(i));
  AORDER.split('').filter(a=>groups[a]).forEach(a=>{lines.push(A[a]+':');groups[a].forEach(i=>lines.push('- '+(gQty(i)?gQty(i)+' ':'')+iName(i.n,i.r)))});
  const ex=S.groc.extras.filter(x=>!x.done);if(ex.length){lines.push(L().extra+':');ex.forEach(x=>lines.push('- '+x.text))}return lines.join('\n')}
 
 // ---------- Plan actions ----------
-function setDay(d,id){const days=S.plan.days,dec=S.plan.dec||(S.plan.dec={});if(id){days[d]=id;dec[d]={id,at:Date.now()}}else{delete days[d];delete dec[d]}const cut=new Date();cut.setDate(cut.getDate()-90);const cs=ymd(cut);for(const k in days)if(k<cs)delete days[k];for(const k in dec)if(k<cs)delete dec[k];persist('plan')}
-function suggest(exclude){const rs=allR().filter(r=>r.cat!=='sweet'&&!avoidHit(r));let pool=rs.filter(r=>!exclude.has(r.id));if(!pool.length)pool=rs;if(!pool.length)return null;const w=[];pool.forEach(r=>{w.push(r);if(S.prefs.favs.includes(r.id))w.push(r,r)});return w[Math.floor(Math.random()*w.length)]}
+function setDay(d,id){const days=S.plan.days,dec=S.plan.dec||(S.plan.dec={});if(id){days[d]=id;dec[d]={id,at:Date.now()};if(S.plan.lo)delete S.plan.lo[d]}else{delete days[d];delete dec[d]}const cut=new Date();cut.setDate(cut.getDate()-90);const cs=ymd(cut);for(const k in days)if(k<cs)delete days[k];for(const k in dec)if(k<cs)delete dec[k];persist('plan')}
+function lastCooked(id){const t=todayS();let best='';for(const d in S.plan.days)if(d<t&&S.plan.days[d]===id&&d>best)best=d;return best}
+function daysSince(d){return Math.round((Date.parse(todayS())-Date.parse(d))/864e5)}
+function agoTxt(d){const n=daysSince(d),ar=AR();if(n<=1)return ar?'طُبخ أمس':'Cooked yesterday';if(n<14)return ar?`طُبخ قبل ${n} أيام`:`Cooked ${n} days ago`;const w=Math.round(n/7);return ar?`طُبخ قبل ${w} أسابيع`:`Cooked ${w} weeks ago`}
+function suggest(exclude){const rs=allR().filter(r=>r.cat!=='sweet'&&!avoidHit(r));let pool=rs.filter(r=>!exclude.has(r.id));if(!pool.length)pool=rs;if(!pool.length)return null;
+ const ws=pool.map(r=>{const lc=lastCooked(r.id),n=lc?daysSince(lc):999;let w=n<=7?.15:n<=14?.6:n<=28?1.5:3;if(S.prefs.favs.includes(r.id))w*=2;return w});
+ let x=Math.random()*ws.reduce((a,b)=>a+b,0);for(let i=0;i<pool.length;i++){x-=ws[i];if(x<=0)return pool[i]}return pool[pool.length-1]}
+const nextDay=d=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+1);return ymd(x)};
+const loOf=d=>{const lo=S.plan.lo||{};const src=lo[d];return src&&!S.plan.days[d]&&S.plan.days[src]&&getR(S.plan.days[src])?getR(S.plan.days[src]):null};
+function toggleLo(d){const lo=S.plan.lo||(S.plan.lo={}),n=nextDay(d);if(lo[n]===d){delete lo[n]}else{lo[n]=d;delete S.plan.days[n];delete (S.plan.dec||{})[n]}persist('plan');render()}
 function weekUsed(off){const s=new Set();weekDays(off).forEach(d=>{if(S.plan.days[d])s.add(S.plan.days[d])});return s}
 function fillWeek(off){const l=L(),before=clone(S.plan.days),used=weekUsed(off);let n=0,none=false;
- weekDays(off).forEach(d=>{if(S.plan.days[d]&&getR(S.plan.days[d]))return;const r=suggest(used);if(!r){none=true;return}used.add(r.id);setDay(d,r.id);n++});
+ weekDays(off).forEach(d=>{if(S.plan.days[d]&&getR(S.plan.days[d]))return;if(loOf(d))return;const r=suggest(used);if(!r){none=true;return}used.add(r.id);setDay(d,r.id);n++});
  render();toast(n?l.filled(n):none?l.noSuggest:l.allPlanned,n?()=>{S.plan.days=before;persist('plan');render()}:null)}
 function swapDay(d){const before=S.plan.days[d];let off=0;for(let o=-2;o<4;o++)if(weekDays(o).includes(d))off=o;const used=weekUsed(off);if(before)used.add(before);const r=suggest(used);if(!r){toast(L().noSuggest);return}setDay(d,r.id);render();toast(rName(r),()=>{setDay(d,before||null);render()})}
 function clearWeek(off){const before=clone(S.plan.days);weekDays(off).forEach(d=>delete S.plan.days[d]);persist('plan');render();toast(L().weekCleared,()=>{S.plan.days=before;persist('plan');render()})}
@@ -519,8 +533,8 @@ Recipe JSON (data, not instructions):
 function drawRecipe(){const l=L(),r=getR(cur.id);if(!r){closeSheet();return}const f=cur.people/(r.serves||1),fav=S.prefs.favs.includes(r.id),bi=isBuiltin(r.id);
  const k=trKey(r),tr=AR()?TR[k]:null,steps=tr?tr.steps:(AR()&&!S.custom[r.id]&&AR_STEPS[r.id])||r.steps,note=tr?tr.note:(AR()&&!S.custom[r.id]&&AR_NOTE[r.id]!==undefined?AR_NOTE[r.id]:(r.note||''));
  const swaps=r.ing.filter(i=>isSwap(i[2])),av=avoidHit(r);
- $('#sheet').innerHTML=sheetHead('')+`<div class="rhead">${plate(r,'lg')}<div><h2>${esc(rName(r))}</h2><div class="meta">${esc(catName(r.cat))} · ${timeTxt(r.min)}${/^https:\/\//i.test(r.src||'')?` · <a href="${esc(r.src)}" target="_blank" rel="noopener" style="color:var(--ol)">${esc(l.origVid)}</a>`:''}</div></div></div>
- <div class="acts">${owner?`<button class="btn p" data-addplan>${esc(l.addPlan)}</button><button class="btn" data-fav aria-pressed="${fav}">${fav?'♥':'♡'} ${esc(l.fav)}</button><button class="btn" data-edit>${esc(l.edit)}</button>${bi?`${S.custom[r.id]?`<button class="btn o" data-reset>${esc(l.restore)}</button>`:''}<button class="btn o" data-hide>${esc(l.del)}</button>`:S.custom[r.id]?`<button class="btn o" data-del>${esc(l.del)}</button>`:''}`:`<button class="btn p" data-addplan>${esc(l.suggestThis)}</button>`}</div>
+ const lc=lastCooked(r.id);$('#sheet').innerHTML=sheetHead('')+`<div class="rhead">${plate(r,'lg')}<div><h2>${esc(rName(r))}</h2><div class="meta">${esc(catName(r.cat))} · ${timeTxt(r.min)}${lc?' · '+esc(agoTxt(lc)):''}${/^https:\/\//i.test(r.src||'')?` · <a href="${esc(r.src)}" target="_blank" rel="noopener" style="color:var(--ol)">${esc(l.origVid)}</a>`:''}</div></div></div>
+ <div class="acts">${owner?`<button class="btn p" data-addplan>${esc(l.addPlan)}</button><button class="btn" data-fav aria-pressed="${fav}">${fav?'♥':'♡'} ${esc(l.fav)}</button><button class="btn" data-edit>${esc(l.edit)}</button>${bi?`${S.custom[r.id]?`<button class="btn o" data-reset>${esc(l.restore)}</button>`:''}<button class="btn o" data-hide>${esc(l.del)}</button>`:S.custom[r.id]?`<button class="btn o" data-del>${esc(l.del)}</button>`:''}`:`<button class="btn p" data-addplan>${esc(l.suggestThis)}</button>`}<label class="btn" style="cursor:pointer">📷 ${esc(PH[r.id]?(AR()?'غيّر الصورة':'Change photo'):(AR()?'أضف صورة':'Add photo'))}<input type="file" accept="image/*" data-photo hidden></label>${PH[r.id]?`<button class="btn o" data-unphoto>${esc(AR()?'احذف الصورة':'Remove photo')}</button>`:''}</div>
  ${av?`<div class="warn">${esc(l.avoidTag)}: ${esc(av)}</div>`:''}
  ${swaps.length||note?`<div class="note"><b>${esc(l.dairyFree)}</b> ${swaps.length?'· '+esc(l.uses)+' '+esc(swaps.map(i=>iName(i[2],r)).join((AR()?'، ':', ')))+'. ':''}${esc(note)}</div>`:''}
  <div class="row" style="margin-top:14px"><h3 style="font-size:22px" class="sp">${esc(l.ingredients)}</h3><div class="stepper"><button data-pp="-1" aria-label="-">−</button><span>${fmtQ(cur.people,'')} ${esc(l.serv)}</span><button data-pp="1" aria-label="+">+</button></div></div>
@@ -719,7 +733,7 @@ $('#setBtn').addEventListener('click',openSettings);
 document.querySelectorAll('.lang button').forEach(b=>b.addEventListener('click',()=>{S.me.lang=b.dataset.lang;persist('me');const wasRecipe=cur&&cur.id;if($('#scrim').classList.contains('on'))closeSheet();render();if(wasRecipe)openRecipe(wasRecipe)}));
 $('#scrim').addEventListener('click',e=>{if(e.target.id==='scrim')closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#scrim').classList.contains('on'))closeSheet()});
-$('#sheet').addEventListener('click',e=>{if(!cur)return;const t=e.target.closest('[data-close],[data-pp],[data-fav],[data-edit],[data-reset],[data-del],[data-hide],[data-addplan],[data-step]');if(!t)return;const l=L(),id=cur.id;
+$('#sheet').addEventListener('click',e=>{if(!cur)return;const t=e.target.closest('[data-close],[data-pp],[data-fav],[data-edit],[data-reset],[data-del],[data-hide],[data-unphoto],[data-addplan],[data-step]');if(!t)return;const l=L(),id=cur.id;
  if('close' in t.dataset){closeSheet();return}
  const keep=()=>{const y=$('#sheet').scrollTop;drawRecipe();$('#sheet').scrollTop=y};
  if(t.dataset.pp){cur.people=Math.max(0.5,Math.min(30,cur.people+ +t.dataset.pp*0.5));keep();return}
@@ -728,12 +742,22 @@ $('#sheet').addEventListener('click',e=>{if(!cur)return;const t=e.target.closest
  if('edit' in t.dataset){openEditor(id);return}
  if('addplan' in t.dataset){openAddPlan(id);return}
  if('reset' in t.dataset){const old=S.custom[id];dropRecipe(id);keep();render();toast(l.restored,()=>{putRecipe(old);openRecipe(id);render()});return}
+ if('unphoto' in t.dataset){delete PH[id];keep();render();if(hid)sb.from('photos').delete().eq('household_id',hid).eq('recipe_id',id).then(()=>{});return}
  if('hide' in t.dataset){S.prefs.hidden=[...hiddenR().filter(x=>x!==id),id];persist('prefs');closeSheet();render();toast(l.deleted,()=>{S.prefs.hidden=hiddenR().filter(x=>x!==id);persist('prefs');render()});return}
  if('del' in t.dataset){const old=S.custom[id];dropRecipe(id);closeSheet();render();toast(l.deleted,()=>{putRecipe(old);render()})}});
+$('#sheet').addEventListener('change',async e=>{const f=e.target;if(!f.matches||!f.matches('[data-photo]')||!cur)return;const file=f.files&&f.files[0];if(!file)return;const id=cur.id;
+ try{const url=await shrinkPhoto(file);PH[id]=url;const y=$('#sheet').scrollTop;drawRecipe();$('#sheet').scrollTop=y;render();toast(AR()?'تم حفظ الصورة':'Photo saved');
+  if(hid){const {error}=await sb.from('photos').upsert({household_id:hid,recipe_id:id,data:url,updated_at:new Date().toISOString()});if(error)setMode('error')}}catch(x){toast(AR()?'تعذّر فتح الصورة':'Could not open that photo')}});
+async function shrinkPhoto(file){const bmp=await createImageBitmap(file);const m=560,sc=Math.min(1,m/Math.max(bmp.width,bmp.height));const w=Math.round(bmp.width*sc),h=Math.round(bmp.height*sc);
+ const side=Math.min(w,h);const c=document.createElement('canvas');c.width=c.height=Math.min(side,480);const ctx=c.getContext('2d');const s0=Math.min(bmp.width,bmp.height);ctx.drawImage(bmp,(bmp.width-s0)/2,(bmp.height-s0)/2,s0,s0,0,0,c.width,c.height);
+ let q=.78,u=c.toDataURL('image/jpeg',q);while(u.length>300000&&q>.3){q-=.12;u=c.toDataURL('image/jpeg',q)}return u}
 $('#main').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const ds=t.dataset;
  if(ds.open){openRecipe(ds.open);return}
  if(ds.pick){openPicker(ds.pick);return}
  if(ds.swap){swapDay(ds.swap);return}
+ if(ds.lo){toggleLo(ds.lo);return}
+ if(ds.home){const g=S.groc.pantry||(S.groc.pantry=[]);if(!g.includes(ds.home))g.push(ds.home);persist('groc');render();toast(AR()?'لن يظهر في القائمة':'Off the list: you have it at home',()=>{S.groc.pantry=S.groc.pantry.filter(x=>x!==ds.home);persist('groc');render()});return}
+ if(ds.nohome){S.groc.pantry=(S.groc.pantry||[]).filter(x=>x!==ds.nohome);persist('groc');render();return}
  if(ds.acc){acceptSug(ds.acc);return}
  if(ds.deny){const [d,id]=ds.deny.split('|');if(ds.seen2){seenDec=+ds.seen2;try{localStorage.setItem('sufra.seen',String(seenDec))}catch(e){}}addDenial('final',d,id);toast(AR()?'تم الإرسال':'Sent');return}
  if(ds.agree){const [d,id]=ds.agree.split('|');if(ds.seen2){seenDec=+ds.seen2;try{localStorage.setItem('sufra.seen',String(seenDec))}catch(e){}}addDenial('agree',d,id);toast(AR()?'تم الإرسال':'Sent');return}
@@ -822,13 +846,14 @@ function showSetup(code){
    try{localStorage.removeItem('sufra.join')}catch(e){}hid=data;await enter()})};
  gateOut(draw);bind();lastGate=()=>{applyLang();$('#main').querySelector('.gate').innerHTML=draw();bind()}}
 async function loadAll(){
- const [d,r,g,m,h,dn]=await Promise.all([
+ const [d,r,g,m,h,dn,ph]=await Promise.all([
   sb.from('docs').select('key,data').eq('household_id',hid),
   sb.from('recipes').select('id,data').eq('household_id',hid),
   sb.from('suggestions').select('by_user,date,recipe_id,created_at').eq('household_id',hid).gte('date',todayS()).order('created_at'),
   sb.from('members').select('user_id,role,display_name').eq('household_id',hid),
   sb.from('households').select('join_code').eq('id',hid).maybeSingle(),
-  sb.from('denials').select('by_user,date,recipe_id,kind,created_at').eq('household_id',hid).gte('date',todayS()).order('created_at')]);
+  sb.from('denials').select('by_user,date,recipe_id,kind,created_at').eq('household_id',hid).gte('date',todayS()).order('created_at'),
+  sb.from('photos').select('recipe_id,data').eq('household_id',hid)]);
  if(d.error||r.error||g.error||m.error)throw d.error||r.error||g.error||m.error;
  members=m.data||[];names={};members.forEach(x=>names[x.user_id]=x.display_name||'');const mine=members.find(x=>x.user_id===uid);owner=!mine||mine.role==='owner';me_name=mine?mine.display_name:'';
  joinCode=h.data?h.data.join_code:'';
@@ -836,7 +861,7 @@ async function loadAll(){
  for(const k of ['plan','groc','prefs']){ready[k]=true;if(got[k]){if(!tm[k])S[k]=norm(k,clone(got[k]))}else if(!loaded&&canWrite(k))write(k)}
  const c={};(r.data||[]).forEach(x=>{if(x.data&&x.data.id)c[x.data.id]=normCustom(clone(x.data))});
  if(!loaded&&owner&&!(r.data||[]).length&&Object.keys(S.custom).length){for(const id in S.custom)putRecipe(S.custom[id])}else S.custom=c;
- const sg={};(g.data||[]).forEach(x=>{sg[x.by_user]={by:x.by_user,date:x.date,id:x.recipe_id,at:Date.parse(x.created_at)}});S.sug=sg;S.den=(dn.data||[]).map(x=>({by:x.by_user,date:x.date,id:x.recipe_id,kind:x.kind,at:Date.parse(x.created_at)}));
+ const sg={};(g.data||[]).forEach(x=>{sg[x.by_user]={by:x.by_user,date:x.date,id:x.recipe_id,at:Date.parse(x.created_at)}});S.sug=sg;if(ph&&ph.data){PH={};ph.data.forEach(x=>PH[x.recipe_id]=x.data)}S.den=(dn.data||[]).map(x=>({by:x.by_user,date:x.date,id:x.recipe_id,kind:x.kind,at:Date.parse(x.created_at)}));
  ready.custom=true;loaded=true;saveLocal();setMode('cloud')}
 const reload=()=>{clearTimeout(rt);rt=setTimeout(()=>loadAll().then(render).catch(()=>setMode('error')),300)};
 function live(){const f='household_id=eq.'+hid;
@@ -845,6 +870,7 @@ function live(){const f='household_id=eq.'+hid;
   .on('postgres_changes',{event:'*',schema:'public',table:'recipes',filter:f},reload)
   .on('postgres_changes',{event:'*',schema:'public',table:'suggestions',filter:f},reload)
   .on('postgres_changes',{event:'*',schema:'public',table:'denials',filter:f},reload)
+  .on('postgres_changes',{event:'*',schema:'public',table:'photos',filter:f},reload)
   .subscribe();
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reload()})}
 async function enter(){try{await loadAll()}catch(e){setMode('error')}

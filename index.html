@@ -576,10 +576,39 @@ function parseLine(s){s=s.trim().replace(/^[-•*]\s*/,'').replace(/[٠-٩]/g,d=
  rest=rest.replace(/^of\s+/i,'').trim();return[q,u,rest,aisleFor(rest)]}
 function editLine(i){const [q,u,n]=i;let qs='';if(q){if(u==='g'||u==='ml')qs=Math.round(q)+' '+u;else{const sv=S.me.lang;S.me.lang='en';qs=fmtQ(q,'');S.me.lang=sv;if(u)qs+=' '+u}}else if(u)qs=u;return(qs?qs+' ':'')+n}
 
+// ---------- Tidy a free-written recipe ----------
+const ARD=s=>s.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+function swapDairy(n){if(!isDairy(n))return n;
+ return n.replace(/\b(whole |full[- ]fat |skim(med)? )?milk\b/i,'lactose-free milk').replace(/\b(greek |plain |natural )?(yogh?urt|labneh|laban)\b/i,'lactose-free yogurt')
+  .replace(/\b(heavy |double |single |whipping |cooking )?cream\b/i,'vegan cooking cream').replace(/\b(mozzarella|cheddar|parmesan|feta|halloumi|akkawi|cheese)\b/i,'vegan mozzarella')
+  .replace(/\bbutter\b/i,'dairy-free butter').replace(/\bghee\b/i,'olive oil')
+  .replace(/حليب/,'حليب خالٍ من اللاكتوز').replace(/لبنة|لبن|زبادي/,'زبادي خالٍ من اللاكتوز').replace(/قشطة|كريمة/,'كريمة طبخ نباتية').replace(/جبنة|جبن/,'موزاريلا نباتية').replace(/زبدة/,'زبدة نباتية').replace(/سمن/,'زيت زيتون')}
+function tidyRecipe(text){
+ const raw=ARD(text).replace(/\r/g,'').split('\n').map(x=>x.replace(/^\s*(?:[-•*·▪●–]|\d+[.)]\s|step\s*\d+[:.]?|الخطوة\s*\d+[:.]?)\s*/i,'').trim()).filter(Boolean);
+ const ingH=/^(ingredients?|you('ll)? need|what you need|المكونات|مكونات|المقادير|مقادير|المكوّنات)[:\s]*$/i, stepH=/^(method|steps?|directions?|instructions?|preparation|how to( make)?|طريقة( التحضير| العمل)?|الطريقة|خطوات|الخطوات|التحضير)[:\s]*$/i;
+ const qty=/^(\d+([.,/]\d+)?|\d+\s+\d\/\d|[½¼¾⅓⅔]|a |an |one |two |three |half |pinch|handful|نصف|ربع|رشة|حبة|حبتين|كوب|ملعقة)/i;
+ const unit=/\b(cups?|tbsp|tsp|tablespoons?|teaspoons?|g|grams?|kg|ml|l|litres?|liters?|cloves?|cans?|bunch|pinch|pieces?|oz|lb)\b|كوب|ملعقة|غرام|جرام|كيلو|مل|فص|علبة|حزمة|رشة/i;
+ let name='',serves=0,min=0,mode='',ing=[],steps=[];
+ const all=raw.join(' ');
+ const sv=all.match(/(?:serves|servings|for)\s*(\d+)|(?:يكفي|تكفي|لـ?)\s*(\d+)\s*(?:أشخاص|شخص|people|persons)?/i);if(sv)serves=+(sv[1]||sv[2])||0;
+ const tl=raw.find(x=>x.length<50&&/\d+\s*(?:hours?|hrs?|ساعة|ساعات|min(?:ute)?s?|دقيقة|دقائق)/i.test(x)&&/^(serves|servings|time|total|cook|prep|ready|takes|يكفي|تكفي|المدة|الوقت|وقت|\d+\s*(hours?|hrs?|min|ساعة|دقيقة))/i.test(x));const tsrc=tl||all;let mm=0;(tsrc.match(/(\d+)\s*(?:hours?|hrs?|ساعة|ساعات)/gi)||[]).forEach(x=>mm+=parseInt(x)*60);(tsrc.match(/(\d+)\s*(?:min(?:ute)?s?|دقيقة|دقائق|د\b)/gi)||[]).forEach(x=>mm+=parseInt(x));min=mm;
+ for(const ln of raw){
+  if(ingH.test(ln)){mode='i';continue} if(stepH.test(ln)){mode='s';continue}
+  if(ln===tl||(/^(serves|servings|prep|cook|total|time|يكفي|تكفي|المدة|وقت)/i.test(ln)&&ln.length<50))continue;
+  if(!name&&!mode&&!ing.length&&!steps.length&&ln.length<70&&!qty.test(ln)){name=ln.replace(/[:：]$/,'');continue}
+  const looksIng=ln.length<80&&(qty.test(ln)||unit.test(ln))&&!/[.!]\s+\S/.test(ln);
+  if(mode==='i'||(!mode&&looksIng))ing.push(ln);
+  else steps.push(ln)}
+ if(steps.length===1&&/[.!؟?]\s+\S/.test(steps[0]))steps=steps[0].split(/(?<=[.!؟?])\s+/).map(x=>x.trim()).filter(Boolean);
+ steps=steps.map(x=>isDairy(x)?x.replace(/\b(whole |full[- ]fat )?milk\b/gi,'lactose-free milk').replace(/\b(yogh?urt|labneh)\b/gi,'lactose-free yogurt').replace(/\bcream\b/gi,'vegan cooking cream').replace(/\b(mozzarella|cheese)\b/gi,'vegan mozzarella').replace(/\bbutter\b/gi,'dairy-free butter'):x);
+ const swapped=[];ing=ing.map(x=>{const y=swapDairy(x);if(y!==x)swapped.push(y);return y});
+ const t=all.toLowerCase();
+ const cat=/chicken|دجاج|فراخ/.test(t)?'chicken':/\b(beef|lamb|mutton|veal|meat|mince)\b|لحم|غنم|كفتة/.test(t)?'meat':/\b(fish|salmon|shrimp|prawns?|tuna|hammour|seafood)\b|سمك|روبيان|جمبري|هامور/.test(t)?'fish':/\b(cake|cookies?|dessert|sweet|pudding|syrup)\b|حلى|حلويات|كيك|قطر/.test(t)?'sweet':'veg';
+ return{name,serves,min,cat,ing,steps,swapped}}
 const ingRow=v=>`<div class="ingrow" style="display:flex;gap:6px;margin-bottom:6px"><input class="fi" value="${esc(v)}" placeholder="${esc(AR()?'مثلاً: 2 cup أرز':'e.g. 2 cup rice')}" aria-label="${esc(AR()?'مكوّن':'Ingredient')}"><button type="button" class="btn o sm" data-deli aria-label="${esc(AR()?'احذف المكوّن':'Remove ingredient')}" style="flex:none;min-width:44px">✕</button></div>`;
 function openEditor(id,draft){const l=L(),r=id?getR(id):(draft||null),bi=!!id&&isBuiltin(id),isNew=!id,c=r?.cat||'chicken';
  openSheet(sheetHead(esc(isNew?(draft?l.checkImp:l.newT):l.editR))+`<form id="ed" novalidate>
- ${draft?`<p class="note">${esc(l.impNote)}</p>`:''}${bi?`<p class="hint">${esc(l.builtinNote)}</p>`:''}
+ ${isNew&&!draft?`<div class="card" style="background:var(--sf);border-radius:14px;padding:12px;margin-bottom:6px"><label class="f" for="e_free" style="margin-top:0">${esc(AR()?'اكتب الوصفة على طريقتك':'Write the recipe your own way')}</label><textarea class="fi" id="e_free" placeholder="${esc(AR()?'الصق أو اكتب الوصفة كما تريد: الاسم والمقادير والخطوات. سنرتّبها لك.':'Paste or type it however you like: name, ingredients, steps. We will sort it into the form below.')}"></textarea><button type="button" class="btn p sm" data-tidy style="margin-top:8px">${esc(AR()?'رتّبها لي':'Tidy it up')}</button><div id="e_tidy"></div></div>`:''}${draft?`<p class="note">${esc(l.impNote)}</p>`:''}${bi?`<p class="hint">${esc(l.builtinNote)}</p>`:''}
  <label class="f" for="e_name">${esc(l.name)}</label><input class="fi" id="e_name" value="${esc(r?.name||'')}" required>
  <label class="f">${esc(l.category)}</label><div class="seg" id="e_cat">${CATS.map(x=>`<button type="button" data-c="${x}" aria-pressed="${c===x}">${esc(catName(x))}</button>`).join('')}</div>
  <div class="row" style="align-items:flex-start"><div class="sp"><label class="f" for="e_serves">${esc(l.serves)}</label><input class="fi" id="e_serves" type="number" min="1" max="30" inputmode="numeric" value="${r?.serves||4}"></div><div class="sp"><label class="f" for="e_min">${esc(l.totalMin)}</label><input class="fi" id="e_min" type="number" min="1" max="1440" inputmode="numeric" value="${r?.min||30}"></div></div>
@@ -591,7 +620,11 @@ function openEditor(id,draft){const l=L(),r=id?getR(id):(draft||null),bi=!!id&&i
  <div id="e_err"></div>
  <div class="acts" style="margin-top:16px"><button class="btn p" type="submit">${esc(l.save)}</button><button class="btn o" type="button" data-close>${esc(l.cancel)}</button></div></form>`);
  let cat=c;const sh=$('#sheet');
- sh.onclick=e=>{const t=e.target.closest('button');if(!t)return;if('close' in t.dataset){closeSheet();return}if('deli' in t.dataset){t.closest('.ingrow').remove();chk();return}if('addi' in t.dataset){$('#e_ing').insertAdjacentHTML('beforeend',ingRow(''));const ins=$('#e_ing').querySelectorAll('input');ins[ins.length-1].focus();return}if(t.dataset.c){cat=t.dataset.c;sh.querySelectorAll('#e_cat button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.c===cat)))}};
+ sh.onclick=e=>{const t=e.target.closest('button');if(!t)return;if('close' in t.dataset){closeSheet();return}if('deli' in t.dataset){t.closest('.ingrow').remove();chk();return}if('tidy' in t.dataset){const x=tidyRecipe($('#e_free').value);if(!x.ing.length&&!x.steps.length)return;
+  if(x.name)$('#e_name').value=x.name;if(x.serves)$('#e_serves').value=x.serves;if(x.min)$('#e_min').value=x.min;cat=x.cat;sh.querySelectorAll('#e_cat button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.c===cat)));
+  $('#e_ing').innerHTML=(x.ing.length?x.ing:['']).map(ingRow).join('');$('#e_steps').value=x.steps.join('\n');chk();
+  $('#e_tidy').innerHTML=`<p class="note">${esc(AR()?`رتّبناها: ${x.ing.length} مكوّنات و${x.steps.length} خطوات. راجعها ثم احفظ.`:`Sorted into ${x.ing.length} ingredients and ${x.steps.length} steps. Check below, then save.`)}${x.swapped.length?' '+esc(AR()?'استبدلنا الألبان: ':'Dairy swapped: ')+esc(x.swapped.join(', ')):''}</p>`;
+  $('#e_name').scrollIntoView({behavior:'smooth',block:'start'});return}if('addi' in t.dataset){$('#e_ing').insertAdjacentHTML('beforeend',ingRow(''));const ins=$('#e_ing').querySelectorAll('input');ins[ins.length-1].focus();return}if(t.dataset.c){cat=t.dataset.c;sh.querySelectorAll('#e_cat button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.c===cat)))}};
  const ta=$('#e_ing');const lines=()=>[...ta.querySelectorAll('input')].map(x=>x.value);function chk(){const bad=lines().filter(x=>isDairy(x));$('#e_warn').innerHTML=bad.length?`<div class="warn">${esc(l.dairyWarn(bad.map(b=>'“'+b.trim()+'”').join(', ')))}</div>`:''}ta.addEventListener('input',chk);chk();ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();e.target.closest('.ingrow').insertAdjacentHTML('afterend',ingRow(''));e.target.closest('.ingrow').nextElementSibling.querySelector('input').focus()}});
  $('#ed').addEventListener('submit',e=>{e.preventDefault();
   const name=$('#e_name').value.trim(),ing=lines().map(parseLine).filter(Boolean);

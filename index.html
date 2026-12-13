@@ -384,10 +384,12 @@ const mySug=()=>uid&&S.sug[uid];
 let seenDeny=0;try{seenDeny=+localStorage.getItem('sufra.seenDeny')||0}catch(e){}
 const dens=()=>S.den||[];
 const sugDeclined=v=>dens().find(x=>x.kind==='suggestion'&&x.date===v.date&&x.id===v.id&&x.at>=v.at);
+const agreements=()=>dens().filter(x=>x.kind==='agree'&&x.by!==uid&&x.at>seenDeny&&S.plan.days[x.date]===x.id);
+const voted=(d,id)=>dens().some(x=>x.by===uid&&(x.kind==='final'||x.kind==='agree')&&x.date===d&&x.id===id);
 const finalDenials=()=>dens().filter(x=>x.kind==='final'&&x.by!==uid&&x.at>seenDeny&&S.plan.days[x.date]===x.id);
 function addDenial(kind,d,id){const r=getR(id);if(!r||!hid)return;(S.den=S.den||[]).push({by:uid,date:d,id,kind,at:Date.now()});render();
  sb.from('denials').insert({household_id:hid,date:d,recipe_id:id,kind}).then(({error})=>{if(error){setMode('error');return}
-  const who=me_name||L().someone;push('deny',AR()?`${who} رفض ${rName(r)} ${dayL(d)}`:`${who} said no to ${rName(r)} for ${dayL(d)}`,kind==='final'?(AR()?'اختر طبقاً آخر':'Pick another dish'):(AR()?'اقترح طبقاً آخر':'Suggest another dish'))})}
+  const who=me_name||L().someone;if(kind==='agree'){push('deny',AR()?`${who} موافق على ${rName(r)} ${dayL(d)} 👍`:`${who} agrees: ${rName(r)} for ${dayL(d)} 👍`,rName(r));return}push('deny',AR()?`${who} رفض ${rName(r)} ${dayL(d)}`:`${who} said no to ${rName(r)} for ${dayL(d)}`,kind==='final'?(AR()?'اختر طبقاً آخر':'Pick another dish'):(AR()?'اقترح طبقاً آخر':'Suggest another dish'))})}
 let seenDec=0;try{seenDec=+localStorage.getItem('sufra.seen')||0}catch(e){}
 const unseen=()=>{if(owner)return null;const d=todayS(),x=(S.plan.dec||{})[d];const m=mySug();const cand=[];if(x&&x.at>seenDec)cand.push([d,x]);if(m&&m.date!==d){const y=(S.plan.dec||{})[m.date];if(y&&y.at>=m.at&&y.at>seenDec)cand.push([m.date,y])}return cand[0]||null};
 function waLink(t){return'https://wa.me/?text='+encodeURIComponent(t)}
@@ -399,9 +401,10 @@ function push(action,title,body){if(!sb||!hid)return;sb.functions.invoke('notify
 function loadNames(){}
 function sugHtml(){const l=L();let h='';
  if(owner){h=pending().map(v=>{const r=getR(v.id);return`<div class="sug"><div class="top">${plate(r)}<div><b>${esc(l.sugBy(nameOf(v.by),rName(r),dayL(v.date)))}</b><div class="hint" style="margin:0">${esc(catName(r.cat))} · ${timeTxt(r.min)}</div></div></div><div class="row"><button class="btn p sm" data-acc="${esc(v.by)}">${esc(l.accept)}</button><button class="btn sm" data-open="${esc(r.id)}">${esc(l.view)}</button><button class="btn o sm" data-pick="${esc(v.date)}">${esc(l.other)}</button><button class="btn o sm" data-decl="${esc(v.date)}|${esc(v.id)}">${esc(AR()?'رفض':'Decline')}</button></div></div>`}).join('');
+  h+=agreements().map(x=>{const r=getR(x.id);return`<div class="sug"><div class="top">${plate(r)}<div><b>${esc(AR()?`${nameOf(x.by)} موافق على ${rName(r)} ${dayL(x.date)} 👍`:`${nameOf(x.by)} agrees: ${rName(r)} for ${dayL(x.date)} 👍`)}</b></div></div><div class="row"><button class="btn p sm" data-seend="${x.at}">${esc(l.gotIt)}</button></div></div>`}).join('');
   h+=finalDenials().map(x=>{const r=getR(x.id);return`<div class="sug"><div class="top">${plate(r)}<div><b>${esc(AR()?`${nameOf(x.by)} رفض ${rName(r)} ${dayL(x.date)}`:`${nameOf(x.by)} said no to ${rName(r)} for ${dayL(x.date)}`)}</b></div></div><div class="row"><button class="btn p sm" data-pick="${esc(x.date)}">${esc(l.other)}</button><button class="btn sm" data-seend="${x.at}">${esc(AR()?'أبقِه':'Keep it')}</button></div></div>`}).join('')}
  else{const m=mySug(),u=unseen();
-  if(u){const r=getR(u[1].id);if(r)h+=`<div class="sug"><div class="top">${plate(r)}<div><b>${esc(l.finalIs(dayL(u[0]),rName(r)))}</b>${m&&m.id===u[1].id&&m.date===u[0]?`<div class="hint" style="margin:0">${esc(l.acceptedYours)}</div>`:''}</div></div><div class="row"><button class="btn p sm" data-seen="${u[1].at}">${esc(l.gotIt)}</button><button class="btn sm" data-open="${esc(r.id)}">${esc(l.view)}</button><button class="btn o sm" data-deny="${esc(u[0])}|${esc(r.id)}" data-seen2="${u[1].at}">${esc(AR()?'لا أريده':'Say no')}</button></div></div>`}
+  if(u){const r=getR(u[1].id);if(r)h+=`<div class="sug"><div class="top">${plate(r)}<div><b>${esc(l.finalIs(dayL(u[0]),rName(r)))}</b>${m&&m.id===u[1].id&&m.date===u[0]?`<div class="hint" style="margin:0">${esc(l.acceptedYours)}</div>`:''}</div></div><div class="row"><button class="btn p sm" data-agree="${esc(u[0])}|${esc(r.id)}" data-seen2="${u[1].at}">${esc(AR()?'موافق 👍':'Agree 👍')}</button><button class="btn sm" data-open="${esc(r.id)}">${esc(l.view)}</button><button class="btn o sm" data-deny="${esc(u[0])}|${esc(r.id)}" data-seen2="${u[1].at}">${esc(AR()?'لا أريده':'Say no')}</button></div></div>`}
   if(m){const dx=sugDeclined(m);if(dx&&dx.at>seenDeny){const r=getR(m.id);if(r)h+=`<div class="sug"><div class="top">${plate(r)}<div><b>${esc(AR()?`${nameOf(dx.by)} رفض اقتراحك ${rName(r)} ${dayL(m.date)}`:`${nameOf(dx.by)} declined your suggestion ${rName(r)} for ${dayL(m.date)}`)}</b></div></div><div class="row"><button class="btn p sm" data-seend="${dx.at}">${esc(l.gotIt)}</button><button class="btn sm" data-pick="${esc(m.date)}">${esc(l.suggestDish)}</button></div></div>`}}
   if(m&&pending().some(v=>v.by===m.by)){const r=getR(m.id);h+=`<div class="sug"><div class="top">${plate(r)}<div><b>${esc(l.youSug(rName(r),dayL(m.date)))}</b></div></div></div>`}}
  return h}
@@ -425,7 +428,7 @@ function vToday(){const l=L(),t=todayS(),id=S.plan.days[t],r=id&&getR(id);const 
  const g=buildList(0);const left=g.items.filter(i=>!(S.me.hide&&i.a==='X')&&!isChecked(0,i.k)).length;
  return`<div class="wrap"><section class="sec">${sugHtml()}<div class="tonight">
  ${r?`<div class="top">${plate(r,'xl')}<div><div class="k">${esc(l.tonight)} · ${esc(fmtDay(t,{weekday:'long'}))}</div><h2>${esc(rName(r))}</h2><div class="m">${timeTxt(r.min)} · ${esc(hh())}</div></div></div>
- <div class="row"><button class="btn t" data-open="${esc(r.id)}">${esc(l.cook)}</button>${owner?`<button class="btn o" data-swap="${t}">${esc(l.swap)}</button>`:`<button class="btn o" data-pick="${t}">${esc(l.suggestDish)}</button>${dens().some(x=>x.by===uid&&x.kind==='final'&&x.date===t&&x.id===r.id)?'':`<button class="btn o" data-deny="${t}|${esc(r.id)}">${esc(AR()?'لا أريده':'Say no')}</button>`}`}</div>`
+ <div class="row"><button class="btn t" data-open="${esc(r.id)}">${esc(l.cook)}</button>${owner?`<button class="btn o" data-swap="${t}">${esc(l.swap)}</button>`:`<button class="btn o" data-pick="${t}">${esc(l.suggestDish)}</button>${voted(t,r.id)?'':`<button class="btn o" data-agree="${t}|${esc(r.id)}">${esc(AR()?'موافق 👍':'Agree 👍')}</button><button class="btn o" data-deny="${t}|${esc(r.id)}">${esc(AR()?'لا أريده':'Say no')}</button>`}`}</div>`
  :`<div class="top"><svg class="plate xl" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="none" stroke="currentColor" stroke-opacity=".3" stroke-width="3" stroke-dasharray="6 6"/><path d="M50 36v28M36 50h28" stroke="currentColor" stroke-opacity=".4" stroke-width="4" stroke-linecap="round"/></svg><div><div class="k">${esc(l.tonight)} · ${esc(fmtDay(t,{weekday:'long'}))}</div><h2 style="font-size:22px">${esc(l.nothing)}</h2></div></div>
  <div class="row">${owner?`<button class="btn t" data-swap="${t}">${esc(AR()?'اقترح عليّ طبقاً':'Surprise me')}</button><button class="btn o" data-pick="${t}">${esc(l.pick)}</button>`:`<button class="btn t" data-pick="${t}">${esc(l.suggestDish)}</button>`}</div>`}
  </div></section>
@@ -733,6 +736,7 @@ $('#main').addEventListener('click',e=>{const t=e.target.closest('button');if(!t
  if(ds.swap){swapDay(ds.swap);return}
  if(ds.acc){acceptSug(ds.acc);return}
  if(ds.deny){const [d,id]=ds.deny.split('|');if(ds.seen2){seenDec=+ds.seen2;try{localStorage.setItem('sufra.seen',String(seenDec))}catch(e){}}addDenial('final',d,id);toast(AR()?'تم الإرسال':'Sent');return}
+ if(ds.agree){const [d,id]=ds.agree.split('|');if(ds.seen2){seenDec=+ds.seen2;try{localStorage.setItem('sufra.seen',String(seenDec))}catch(e){}}addDenial('agree',d,id);toast(AR()?'تم الإرسال':'Sent');return}
  if(ds.decl){const [d,id]=ds.decl.split('|');addDenial('suggestion',d,id);toast(AR()?'تم الرفض':'Declined');return}
  if(ds.seend){seenDeny=Math.max(seenDeny,+ds.seend);try{localStorage.setItem('sufra.seenDeny',String(seenDeny))}catch(e){}render();return}
  if(ds.seen){seenDec=+ds.seen;try{localStorage.setItem('sufra.seen',String(seenDec))}catch(e){}render();return}

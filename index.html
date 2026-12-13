@@ -61,6 +61,11 @@ nav.bot a[aria-current]{color:var(--ol);font-weight:600}
 .tonight .row .btn{flex:1}
 .plate{width:72px;height:72px;display:block;flex:none}
 img.plate{object-fit:cover;border-radius:50%;aspect-ratio:1;border:2px solid #d9cdbf;background:#e9e0d4}
+.stars{display:flex;gap:2px;align-items:center;flex-wrap:wrap}.stars button{border:0;background:none;font-size:26px;line-height:1;padding:4px;min-width:40px;min-height:40px;color:#c9a227;cursor:pointer}
+#cook{position:fixed;inset:0;z-index:60;background:var(--bg);display:none;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 18px max(14px,env(safe-area-inset-bottom))}#cook.on{display:flex}
+#cook .ct{display:flex;align-items:center;gap:10px}#cook .ct h3{flex:1;font-size:18px;margin:0}#cook .cs{flex:1;display:flex;flex-direction:column;justify-content:center;gap:18px;overflow:auto}
+#cook .cn{color:var(--mute);font-weight:600}#cook .cx{font-size:clamp(24px,6.5vw,38px);line-height:1.35;font-weight:500}#cook .cb{display:flex;gap:10px}#cook .cb .btn{flex:1;min-height:56px;font-size:18px}
+#cook .tm{display:flex;flex-wrap:wrap;gap:8px}#cook .tmr{display:inline-flex;align-items:center;gap:6px;background:var(--sf);border-radius:999px;padding:6px 8px 6px 14px;font-weight:700;font-variant-numeric:tabular-nums}#cook .tmr.done{background:#b9552f;color:#fff}
 .lo{font-size:12px;padding:2px 12px;min-height:30px;margin-top:6px;border-radius:999px;width:auto;font-weight:500}
 .gi .home{flex:none;min-width:40px;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
 .plate.xl{width:min(120px,28vw);height:auto}
@@ -322,7 +327,7 @@ const S=JSON.parse(JSON.stringify(DEF));
 const LS='sufra.v1';
 const hasLocal={};
 const clone=o=>JSON.parse(JSON.stringify(o));
-function normPlan(p){const days={},dec=Object.assign({},p&&p.dec),lo=Object.assign({},p&&p.lo);for(const k in (p&&p.days)||{}){const v=p.days[k];if(typeof v==='string')days[k]=v;else if(v&&typeof v==='object'){const id=v.d||v.l||v.b;if(id)days[k]=id}}return{days,dec,lo}}
+function normPlan(p){const days={},dec=Object.assign({},p&&p.dec),lo=Object.assign({},p&&p.lo),guests=Object.assign({},p&&p.guests);for(const k in (p&&p.days)||{}){const v=p.days[k];if(typeof v==='string')days[k]=v;else if(v&&typeof v==='object'){const id=v.d||v.l||v.b;if(id)days[k]=id}}return{days,dec,lo,guests}}
 function normPrefs(p){const o=Object.assign(clone(DEF.prefs),p||{});if(p&&p.lang&&!hasLocal.me)S.me.lang=p.lang;delete o.lang;delete o.hide;if(!(p&&p.v>=2)){o.adults=3;o.kids=1;o.ws=1;o.v=2;delete o.people}if(!Array.isArray(o.avoid))o.avoid=[];if(!Array.isArray(o.favs))o.favs=[];if(!Array.isArray(o.hidden))o.hidden=[];return o}
 function normCustom(r){if(!r)return r;if(!r.cat)r.cat=guessCat(r);delete r.meal;return r}
 function guessCat(r){const t=(r.name+' '+r.ing.map(i=>i[2]).join(' ')).toLowerCase();if(/chicken|دجاج/.test(t))return'chicken';if(/beef|lamb|mutton|veal|kofta|لحم|غنم/.test(t))return'meat';if(/fish|salmon|shrimp|prawn|tuna|hammour|سمك|روبيان|جمبري/.test(t))return'fish';if(r.meal==='s'||/cake|cookie|pudding|sweet|dessert|syrup|حلو|كيك/.test(t))return'sweet';return'veg'}
@@ -372,7 +377,12 @@ function fmtQ(q,u){if(!q)return'';
  if(best[0]===1){w++;best=FR[0]}if(w>=10){w=Math.round(q);best=FR[0]}
  const n=(w||'')+best[1];return (n||'0')+(u?' '+uName(u)+(!AR()&&u==='clove'&&q>1?'s':''):'')}
 function shade(hex,p){const n=parseInt(hex.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;const t=p<0?0:255,a=Math.abs(p);r=Math.round((t-r)*a+r);g=Math.round((t-g)*a+g);b=Math.round((t-b)*a+b);return'rgb('+r+','+g+','+b+')'}
-let PH={};
+let PH={},RT={};
+const avgStars=id=>{const v=Object.values(RT[id]||{});return v.length?v.reduce((a,b)=>a+b,0)/v.length:0};
+const myStars=id=>(RT[id]||{})[uid]||0;
+function rate(id,n){(RT[id]=RT[id]||{})[uid]=n;render();if(cur&&cur.id===id){const y=$('#sheet').scrollTop;drawRecipe();$('#sheet').scrollTop=y}if(hid)sb.from('ratings').upsert({household_id:hid,recipe_id:id,user_id:uid,stars:n,updated_at:new Date().toISOString()}).then(({error})=>{if(error)setMode('error')})}
+const starsHtml=(id,n,attr)=>`<div class="stars" role="group" aria-label="${esc(AR()?'التقييم':'Rating')}">${[1,2,3,4,5].map(i=>`<button ${attr}="${esc(id)}|${i}" aria-label="${i}" aria-pressed="${i<=n}">${i<=n?'★':'☆'}</button>`).join('')}</div>`;
+const starTxt=id=>{const a=avgStars(id);return a?'★'+(Math.round(a*10)/10):''};
 function plate(r,cls){if(r&&PH[r.id])return`<img class="plate ${cls||''}" src="${esc(PH[r.id])}" alt="">`;const c=/^#[0-9a-f]{6}$/i.test(r?.color||'')?r.color:'#b5793a';const h=String(r?.id||'x').split('').reduce((a,ch)=>a+ch.charCodeAt(0),0);
  const dots=[0,1,2,3,4].map(i=>{const a=(h*37+i*72)%360*Math.PI/180,rr=10+(h*(i+3))%9;return`<circle cx="${(50+Math.cos(a)*rr).toFixed(1)}" cy="${(48+Math.sin(a)*rr*.8).toFixed(1)}" r="${2.2+(i%2)}" fill="${i%2?'#4f8a3c':shade(c,-.35)}"/>`}).join('');
  return`<svg class="plate ${cls||''}" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="#f4eee6" stroke="#d9cdbf" stroke-width="2"/><circle cx="50" cy="50" r="33" fill="#e9e0d4"/><path d="M26 50c0-14 11-23 24-23s24 9 24 23-11 21-24 21-24-7-24-21z" fill="${c}"/><path d="M31 44c4-8 11-12 19-12" stroke="${shade(c,.35)}" stroke-width="4" fill="none" stroke-linecap="round"/>${dots}</svg>`}
@@ -432,9 +442,11 @@ function render(){if(!hid){if(lastGate)lastGate();return}applyLang();const m=$('
 function vToday(){const l=L(),t=todayS(),id=S.plan.days[t],lo0=!id&&loOf(t),r=(id&&getR(id))||lo0;const wk=weekDays(0);
  const filled=wk.filter(d=>S.plan.days[d]&&getR(S.plan.days[d])).length;
  const g=buildList(0);const left=g.items.filter(i=>!(S.me.hide&&i.a==='X')&&!isChecked(0,i.k)&&!(S.groc.pantry||[]).includes(i.n.toLowerCase())).length;
- return`<div class="wrap"><section class="sec">${sugHtml()}<div class="tonight">
- ${r?`<div class="top">${plate(r,'xl')}<div><div class="k">${esc(l.tonight)} · ${esc(fmtDay(t,{weekday:'long'}))}</div><h2>${lo0?'🍲 '+esc(AR()?'بقايا':'Leftovers')+': ':''}${esc(rName(r))}</h2><div class="m">${timeTxt(r.min)} · ${esc(hh())}</div>${votesTxt(t,r.id)?`<div class="m" style="margin-top:4px;font-weight:600">${esc(votesTxt(t,r.id))}</div>`:''}</div></div>
- <div class="row"><button class="btn t" data-open="${esc(r.id)}">${esc(l.cook)}</button>${owner?`<button class="btn o" data-swap="${t}">${esc(l.swap)}</button>`:`<button class="btn o" data-pick="${t}">${esc(l.suggestDish)}</button>${voted(t,r.id)?'':`<button class="btn o" data-agree="${t}|${esc(r.id)}">${esc(AR()?'موافق 👍':'Agree 👍')}</button><button class="btn o" data-deny="${t}|${esc(r.id)}">${esc(AR()?'لا أريده':'Say no')}</button>`}`}</div>`
+ const yd=(()=>{const x=new Date(t+'T12:00:00');x.setDate(x.getDate()-1);return ymd(x)})();const ask=[[yd,S.plan.days[yd]],[t,new Date().getHours()>=19?S.plan.days[t]:null]].filter(([d,i])=>i&&getR(i)&&!myStars(i)&&!(S.me.noRate||[]).includes(d+'|'+i));
+ const rateCard=ask.map(([d,i])=>{const rr=getR(i);return`<div class="sug"><div class="top">${plate(rr)}<div><b>${esc(AR()?`كيف كان ${rName(rr)}؟`:`How was ${rName(rr)}?`)}</b><div class="hint" style="margin:0">${esc(d===t?l.tonightL:(AR()?'أمس':'Yesterday'))}</div></div></div>${starsHtml(i,0,'data-rq')}<div class="row"><button class="btn o sm" data-norate="${d}|${esc(i)}">${esc(AR()?'لم نطبخه':'We didn\'t cook it')}</button></div></div>`}).join('');
+ return`<div class="wrap"><section class="sec">${sugHtml()}${rateCard}<div class="tonight">
+ ${r?`<div class="top">${plate(r,'xl')}<div><div class="k">${esc(l.tonight)} · ${esc(fmtDay(t,{weekday:'long'}))}</div><h2>${lo0?'🍲 '+esc(AR()?'بقايا':'Leftovers')+': ':''}${esc(rName(r))}</h2><div class="m">${timeTxt(r.min)} · ${esc(hh())}</div>${guestTxt(t)?`<div class="m" style="margin-top:4px">${esc(guestTxt(t))}</div>`:''}${votesTxt(t,r.id)?`<div class="m" style="margin-top:4px;font-weight:600">${esc(votesTxt(t,r.id))}</div>`:''}</div></div>
+ <div class="row"><button class="btn t" data-open="${esc(r.id)}" data-ppl="${pplFor(t)}">${esc(l.cook)}</button>${owner?`<button class="btn o" data-swap="${t}">${esc(l.swap)}</button>`:`<button class="btn o" data-pick="${t}">${esc(l.suggestDish)}</button>${voted(t,r.id)?'':`<button class="btn o" data-agree="${t}|${esc(r.id)}">${esc(AR()?'موافق 👍':'Agree 👍')}</button><button class="btn o" data-deny="${t}|${esc(r.id)}">${esc(AR()?'لا أريده':'Say no')}</button>`}`}</div>`
  :`<div class="top"><svg class="plate xl" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="none" stroke="currentColor" stroke-opacity=".3" stroke-width="3" stroke-dasharray="6 6"/><path d="M50 36v28M36 50h28" stroke="currentColor" stroke-opacity=".4" stroke-width="4" stroke-linecap="round"/></svg><div><div class="k">${esc(l.tonight)} · ${esc(fmtDay(t,{weekday:'long'}))}</div><h2 style="font-size:22px">${esc(l.nothing)}</h2></div></div>
  <div class="row">${owner?`<button class="btn t" data-swap="${t}">${esc(AR()?'اقترح عليّ طبقاً':'Surprise me')}</button><button class="btn o" data-pick="${t}">${esc(l.pick)}</button>`:`<button class="btn t" data-pick="${t}">${esc(l.suggestDish)}</button>`}</div>`}
  </div></section>
@@ -450,11 +462,11 @@ function vPlan(){const l=L(),wk=weekDays(wOff),t=todayS();
  return`<div class="wrap"><div class="wk"><button class="ib" data-w="-1" aria-label="Previous week"><span class="flip">‹</span></button><h3>${esc(lbl)}</h3><button class="ib" data-w="1" aria-label="Next week"><span class="flip">›</span></button></div>
  <div class="row" style="padding-bottom:10px">${owner?`<button class="btn p sm" data-fill="${wOff}">${esc(l.fillShort)}</button><button class="btn o sm" data-clear="${wOff}">${esc(l.clearWeek)}</button>`:''}${wOff?`<button class="btn sm" data-w0>${esc(l.backThisWeek)}</button>`:''}</div>
  ${wk.map(d=>{const r=S.plan.days[d]&&getR(S.plan.days[d]),lo=!r&&loOf(d),ex=r&&(S.plan.lo||{})[nextDay(d)]===d;return`<div class="day${d===t?' today':''}"><div class="dn">${esc(fmtDay(d,{weekday:'long'}))}<small>${esc(fmtDay(d,{day:'numeric',month:'short'}))}</small></div>
- <div style="flex:1;min-width:0"><button class="slot${r||lo?'':' e'}" data-pick="${d}" style="width:100%">${r?plate(r)+`<span><b>${esc(rName(r))}</b><br><small style="color:var(--mute)">${esc(catName(r.cat))} · ${timeTxt(r.min)}${ex?' · '+esc(AR()?'كمية مضاعفة':'cook double'):''}${votesTxt(d,r.id)?' · '+esc(votesTxt(d,r.id)):''}</small></span>`:lo?plate(lo)+`<span><b>🍲 ${esc(AR()?'بقايا':'Leftovers')}: ${esc(rName(lo))}</b><br><small style="color:var(--mute)">${esc(AR()?'من الأمس، لا طبخ اليوم':'From yesterday, no cooking tonight')}</small></span>`:`<span class="dot">+</span><b>${esc(l.add)}</b>`}</button>
- ${r&&owner?`<button class="btn ${ex?'p':'o'} sm lo" data-lo="${d}" aria-pressed="${!!ex}">${ex?'✓ ':''}${esc(AR()?'كمية إضافية للغد':'Extra for leftovers')}</button>`:''}</div></div>`}).join('')}</div>`}
+ <div style="flex:1;min-width:0"><button class="slot${r||lo?'':' e'}" data-pick="${d}" style="width:100%">${r?plate(r)+`<span><b>${esc(rName(r))}</b><br><small style="color:var(--mute)">${esc(catName(r.cat))} · ${timeTxt(r.min)}${ex?' · '+esc(AR()?'كمية مضاعفة':'cook double'):''}${votesTxt(d,r.id)?' · '+esc(votesTxt(d,r.id)):''}${guestTxt(d)?'<br>'+esc(guestTxt(d)):''}</small></span>`:lo?plate(lo)+`<span><b>🍲 ${esc(AR()?'بقايا':'Leftovers')}: ${esc(rName(lo))}</b><br><small style="color:var(--mute)">${esc(AR()?'من الأمس، لا طبخ اليوم':'From yesterday, no cooking tonight')}</small></span>`:`<span class="dot">+</span><b>${esc(l.add)}</b>`}</button>
+ ${owner?`<div style="display:flex;gap:6px;flex-wrap:wrap">${r?`<button class="btn ${ex?'p':'o'} sm lo" data-lo="${d}" aria-pressed="${!!ex}">${ex?'✓ ':''}${esc(AR()?'كمية إضافية للغد':'Extra for leftovers')}</button>`:''}<button class="btn ${gOf(d)?'p':'o'} sm lo" data-guests="${d}">👥 ${esc(gOf(d)?(AR()?'ضيوف ✓':'Guests ✓'):(AR()?'ضيوف':'Guests'))}</button></div>`:''}</div></div>`}).join('')}</div>`}
 
 function filtered(){const q=rq.toLowerCase();return allR().filter(r=>{
- if(rf!=='all'&&r.cat!==rf)return false;if(rtime==='30'&&r.min>30)return false;if(rtime==='60'&&r.min>60)return false;if(rtime==='long'&&r.min<=60)return false;if(rnoav&&avoidHit(r))return false;if(rtag==='fav'&&!S.prefs.favs.includes(r.id))return false;if(rtag==='mine'&&!S.custom[r.id])return false;
+ if(rf!=='all'&&r.cat!==rf)return false;if(rtime==='30'&&r.min>30)return false;if(rtime==='60'&&r.min>60)return false;if(rtime==='long'&&r.min<=60)return false;if(rnoav&&avoidHit(r))return false;if(rtag==='fav'&&!S.prefs.favs.includes(r.id))return false;if(rtag==='mine'&&!S.custom[r.id])return false;if(rtag==='top'&&avgStars(r.id)<4)return false;
  return!q||rName(r).toLowerCase().includes(q)||r.name.toLowerCase().includes(q)||r.ing.some(i=>i[2].toLowerCase().includes(q)||iName(i[2],r).includes(q))}).sort((a,b)=>rName(a).localeCompare(rName(b),loc()))}
 function vLibrary(){const l=L(),rs=allR(),n={};rs.forEach(r=>n[r.cat]=(n[r.cat]||0)+1);
  const tiles=[['all',rs.length],...CATS.map(c=>[c,n[c]||0])];
@@ -463,18 +475,19 @@ function vLibrary(){const l=L(),rs=allR(),n={};rs.forEach(r=>n[r.cat]=(n[r.cat]|
  <div class="cats">${tiles.map(([c,k])=>`<button class="cat" data-rf="${c}" aria-pressed="${rf===c}"><b>${k}</b><span>${esc(c==='all'?l.all:catName(c))}</span></button>`).join('')}</div>
  ${owner?`<div class="row" style="margin-top:14px"><button class="btn p sm" data-new>+ ${esc(l.newR)}</button><button class="btn sm" data-avoid>${esc(l.ingBtn)}${S.prefs.avoid.length?' · '+S.prefs.avoid.length:''}</button></div>`:''}
  <div style="margin-top:12px"><input class="search" id="rsearch" type="search" placeholder="${esc(l.search)}" value="${esc(rq)}" aria-label="${esc(l.search)}"></div>
- <div class="chips"><button class="chip" data-tag="" aria-pressed="${!rtag}">${esc(l.all)}</button><button class="chip" data-tag="fav" aria-pressed="${rtag==='fav'}">♥ ${esc(l.favs)}</button><button class="chip" data-tag="mine" aria-pressed="${rtag==='mine'}">${esc(l.mine)}</button>${S.prefs.avoid.length?`<button class="chip" data-noav aria-pressed="${rnoav}">${esc(l.noAv)}</button>`:''}</div>
+ <div class="chips"><button class="chip" data-tag="" aria-pressed="${!rtag}">${esc(l.all)}</button><button class="chip" data-tag="fav" aria-pressed="${rtag==='fav'}">♥ ${esc(l.favs)}</button><button class="chip" data-tag="mine" aria-pressed="${rtag==='mine'}">${esc(l.mine)}</button><button class="chip" data-tag="top" aria-pressed="${rtag==='top'}">⭐ ${esc(AR()?'المفضلة عند العائلة':'Family favourites')}</button>${S.prefs.avoid.length?`<button class="chip" data-noav aria-pressed="${rnoav}">${esc(l.noAv)}</button>`:''}</div>
  <div class="chips" style="padding-top:0">${[['',l.anyTime],['30',l.t30],['60',l.t60],['long',l.tLong]].map(([k,t])=>`<button class="chip" data-time="${k}" aria-pressed="${rtime===k}">${esc(t)}</button>`).join('')}</div>
  ${rf!=='all'||rtag||rtime||rnoav||rq?`<div class="row" style="margin-bottom:6px"><span class="hint sp" style="margin:0">${esc(l.showing(list.length))}</span><button class="btn o sm" data-reset-f>${esc(l.clearF)}</button></div>`:''}
  <div class="list" id="rlist">${listHtml(list)}</div>
  <p class="status">${AR()?'كل الأطباق خالية من الألبان، والبدائل موضحة في كل وصفة.':'Every dish is dairy-free. Swaps are marked in each recipe.'}</p></div>`}
 const listHtml=list=>list.map(rCard).join('')||`<div class="empty-st">${esc(L().noMatch)}</div>`;
-const rCard=r=>{const l=L(),av=avoidHit(r);return`<button class="rc" data-open="${esc(r.id)}">${plate(r)}<span><b>${esc(rName(r))}${S.prefs.favs.includes(r.id)?' ♥':''}</b><small>${esc(catName(r.cat))} · ${timeTxt(r.min)}${S.custom[r.id]?` · <span class="tag">${esc(isBuiltin(r.id)?l.edited:l.yours)}</span>`:''}${av?` · <span class="tag av">${esc(l.avoidTag)}</span>`:''}</small></span><span class="ch flip" aria-hidden="true">›</span></button>`};
+const rCard=r=>{const l=L(),av=avoidHit(r);return`<button class="rc" data-open="${esc(r.id)}">${plate(r)}<span><b>${esc(rName(r))}${S.prefs.favs.includes(r.id)?' ♥':''}</b><small>${esc(catName(r.cat))} · ${timeTxt(r.min)}${starTxt(r.id)?' · '+esc(starTxt(r.id)):''}${S.custom[r.id]?` · <span class="tag">${esc(isBuiltin(r.id)?l.edited:l.yours)}</span>`:''}${av?` · <span class="tag av">${esc(l.avoidTag)}</span>`:''}</small></span><span class="ch flip" aria-hidden="true">›</span></button>`};
 
 // ---------- Grocery ----------
-function buildList(off){const items={};let meals=0;const ppl=portions();
- weekDays(off).forEach(d=>{const r=S.plan.days[d]&&getR(S.plan.days[d]);if(!r)return;meals++;const f=ppl/(r.serves||1)*((S.plan.lo||{})[nextDay(d)]===d?2:1);
-  r.ing.forEach(([q,u,n,a])=>{const k=(n+'|'+u).toLowerCase();const it=items[k]||(items[k]={k,n,u,a:AISLES.en[a]?a:'O',q:0,from:[],r});it.q+=(+q||0)*f;if(!it.from.includes(r))it.from.push(r)})});
+function buildList(off){const items={};let meals=0;
+ const add=(r,f)=>r.ing.forEach(([q,u,n,a])=>{const k=(n+'|'+u).toLowerCase();const it=items[k]||(items[k]={k,n,u,a:AISLES.en[a]?a:'O',q:0,from:[],r});it.q+=(+q||0)*f;if(!it.from.includes(r))it.from.push(r)});
+ weekDays(off).forEach(d=>{const ppl=pplFor(d);const r=S.plan.days[d]&&getR(S.plan.days[d]);if(r){meals++;add(r,ppl/(r.serves||1)*((S.plan.lo||{})[nextDay(d)]===d?2:1))}
+  guestExtra(d).forEach(x=>add(x,ppl/(x.serves||1)))});
  return{items:Object.values(items),meals}}
 const wkKey=off=>weekDays(off)[0];
 const isChecked=(off,k)=>!!S.groc.checked[wkKey(off)]?.[k];
@@ -502,8 +515,29 @@ function lastCooked(id){const t=todayS();let best='';for(const d in S.plan.days)
 function daysSince(d){return Math.round((Date.parse(todayS())-Date.parse(d))/864e5)}
 function agoTxt(d){const n=daysSince(d),ar=AR();if(n<=1)return ar?'طُبخ أمس':'Cooked yesterday';if(n<14)return ar?`طُبخ قبل ${n} أيام`:`Cooked ${n} days ago`;const w=Math.round(n/7);return ar?`طُبخ قبل ${w} أسابيع`:`Cooked ${w} weeks ago`}
 function suggest(exclude){const rs=allR().filter(r=>r.cat!=='sweet'&&!avoidHit(r));let pool=rs.filter(r=>!exclude.has(r.id));if(!pool.length)pool=rs;if(!pool.length)return null;
- const ws=pool.map(r=>{const lc=lastCooked(r.id),n=lc?daysSince(lc):999;let w=n<=7?.15:n<=14?.6:n<=28?1.5:3;if(S.prefs.favs.includes(r.id))w*=2;return w});
+ const ws=pool.map(r=>{const lc=lastCooked(r.id),n=lc?daysSince(lc):999;let w=n<=7?.15:n<=14?.6:n<=28?1.5:3;if(S.prefs.favs.includes(r.id))w*=2;const a=avgStars(r.id);if(a){if(a>=4)w*=1.6;else if(a<=2)w*=.3}return w});
  let x=Math.random()*ws.reduce((a,b)=>a+b,0);for(let i=0;i<pool.length;i++){x-=ws[i];if(x<=0)return pool[i]}return pool[pool.length-1]}
+const gOf=d=>(S.plan.guests||{})[d]||null;
+const pplFor=d=>portions()+((gOf(d)||{}).n||0);
+const guestExtra=d=>((gOf(d)||{}).extra||[]).map(getR).filter(Boolean);
+function guestTxt(d){const g=gOf(d);if(!g||(!g.n&&!(g.extra||[]).length))return'';const p=[];if(g.n)p.push(AR()?`+${g.n} ضيوف`:`+${g.n} guest${g.n>1?'s':''}`);const ex=guestExtra(d);if(ex.length)p.push((AR()?'وأيضاً: ':'also: ')+ex.map(rName).join(AR()?'، ':', '));return'👥 '+p.join(' · ')}
+function openGuests(d){let q='';const draw=()=>{const l=L(),g=gOf(d)||{n:0,extra:[]},ex=g.extra||[];
+  const list=allR().filter(r=>!ex.includes(r.id)&&r.id!==S.plan.days[d]&&(!q||rName(r).toLowerCase().includes(q.toLowerCase()))).sort((a,b)=>rName(a).localeCompare(rName(b),loc()));
+  return sheetHead(esc((AR()?'ضيوف · ':'Guests · ')+fmtDay(d,{weekday:'long',day:'numeric',month:'short'})))+`
+  <label class="f" style="margin-top:0">${esc(AR()?'عدد الضيوف (بالغين)':'How many guests (adults)')}</label><div class="stepper"><button data-gn="-1" aria-label="-">−</button><span>${g.n||0}</span><button data-gn="1" aria-label="+">+</button></div>
+  <p class="hint">${esc(AR()?`الكميات لهذا اليوم ستكون لـ ${fmtQ(pplFor(d),'')} حصص.`:`Amounts for this day will be for ${fmtQ(pplFor(d),'')} portions.`)}</p>
+  <label class="f">${esc(AR()?'أطباق إضافية لهذا اليوم':'Extra dishes for this day')}</label>
+  ${ex.map(getR).filter(Boolean).map(r=>`<div class="rc" style="cursor:default">${plate(r)}<span><b>${esc(rName(r))}</b><small>${esc(catName(r.cat))} · ${timeTxt(r.min)}</small></span><button class="btn o sm" data-gxdel="${esc(r.id)}" aria-label="${esc(l.remove)}">✕</button></div>`).join('')||`<p class="hint" style="margin-top:0">${esc(AR()?'لا يوجد بعد. أضف سلطة أو حلى أو طبقاً ثانياً.':'None yet. Add a salad, a dessert or a second main.')}</p>`}
+  <input class="search" id="gq" type="search" placeholder="${esc(l.search)}" value="${esc(q)}" aria-label="${esc(l.search)}">
+  <div class="pick">${list.map(r=>`<button class="rc" data-gxadd="${esc(r.id)}">${plate(r)}<span><b>+ ${esc(rName(r))}</b><small>${esc(catName(r.cat))} · ${timeTxt(r.min)}</small></span><span></span></button>`).join('')}</div>`};
+ openSheet(draw());const sh=$('#sheet');
+ const save=()=>{const G=S.plan.guests||(S.plan.guests={});const g=G[d];if(g&&!g.n&&!(g.extra||[]).length)delete G[d];persist('plan');render();const y=sh.scrollTop;sh.innerHTML=draw();sh.scrollTop=y};
+ sh.oninput=e=>{if(e.target.id==='gq'){q=e.target.value;const y=sh.scrollTop;sh.innerHTML=draw();sh.scrollTop=y;const i=$('#gq');i.focus();i.setSelectionRange(q.length,q.length)}};
+ sh.onclick=e=>{const t=e.target.closest('button');if(!t)return;if('close' in t.dataset){closeSheet();return}
+  const G=S.plan.guests||(S.plan.guests={});const g=G[d]||(G[d]={n:0,extra:[]});g.extra=g.extra||[];
+  if(t.dataset.gn){g.n=Math.max(0,Math.min(30,(g.n||0)+ +t.dataset.gn));save();return}
+  if(t.dataset.gxadd){if(!g.extra.includes(t.dataset.gxadd))g.extra.push(t.dataset.gxadd);save();toast(AR()?'أُضيف لهذا اليوم':'Added to this day');return}
+  if(t.dataset.gxdel){g.extra=g.extra.filter(x=>x!==t.dataset.gxdel);save();return}}}
 const nextDay=d=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+1);return ymd(x)};
 const loOf=d=>{const lo=S.plan.lo||{};const src=lo[d];return src&&!S.plan.days[d]&&S.plan.days[src]&&getR(S.plan.days[src])?getR(S.plan.days[src]):null};
 function toggleLo(d){const lo=S.plan.lo||(S.plan.lo={}),n=nextDay(d);if(lo[n]===d){delete lo[n]}else{lo[n]=d;delete S.plan.days[n];delete (S.plan.dec||{})[n]}persist('plan');render()}
@@ -521,7 +555,29 @@ function closeSheet(){const sh=$('#sheet');$('#scrim').classList.remove('on');do
 const sheetHead=t=>`<div class="sh"><h3>${t}</h3><button class="ib" data-close aria-label="Close">✕</button></div>`;
 
 let cur=null;
-function openRecipe(id){const r=getR(id);if(!r)return;openSheet('');cur={id,people:portions(),done:[]};drawRecipe()}
+function stepsOf(r){const k=trKey(r),tr=AR()?TR[k]:null;return tr?tr.steps:(AR()&&!S.custom[r.id]&&AR_STEPS[r.id])||r.steps}
+function stepTimes(t){const out=[];const re=/(\d+)(?:\s*(?:to|-|–|إلى|او|أو)\s*(\d+))?\s*(hours?|hrs?|minutes?|mins?|ساعة|ساعات|ساعتين|دقيقة|دقائق)/gi;let m;while((m=re.exec(t))){const n=+(m[2]||m[1]);const h=/hour|hr|ساع/i.test(m[3]);const mins=h?n*60:n;if(mins>0&&mins<=600&&!out.includes(mins))out.push(mins)}if(/ساعتين/.test(t)&&!out.includes(120))out.push(120);return out}
+let CK=null,wake=null;const TIMERS=[];
+function openCook(id,ppl){const r=getR(id);if(!r)return;CK={id,i:0};let el=$('#cook');if(!el){el=document.createElement('div');el.id='cook';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');document.body.appendChild(el);el.addEventListener('click',cookClick)}
+ el.classList.add('on');document.body.style.overflow='hidden';drawCook();try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(w=>wake=w,()=>{})}catch(e){}}
+function closeCook(){const el=$('#cook');if(el)el.classList.remove('on');CK=null;document.body.style.overflow=$('#scrim').classList.contains('on')?'hidden':'';try{wake&&wake.release()}catch(e){}wake=null}
+document.addEventListener('visibilitychange',()=>{if(CK&&document.visibilityState==='visible'&&navigator.wakeLock)navigator.wakeLock.request('screen').then(w=>wake=w,()=>{})});
+const mmss=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
+function drawCook(){const el=$('#cook');if(!el||!CK)return;const r=getR(CK.id);const st=stepsOf(r),n=st.length,i=Math.min(CK.i,n-1),t=st[i]||'';const tm=stepTimes(t);
+ el.innerHTML=`<div class="ct"><h3>${esc(rName(r))}</h3><button class="ib" data-ckx aria-label="${esc(AR()?'إغلاق':'Close')}" style="font-size:22px">✕</button></div>
+ <div class="tm" aria-live="polite">${TIMERS.map((x,k)=>`<span class="tmr${x.done?' done':''}">⏱ ${esc(x.label)} · <span data-tl="${k}" dir="ltr">${x.done?(AR()?'انتهى!':'Done!'):mmss((x.end-Date.now())/1000)}</span> <button class="ib" data-tkill="${k}" aria-label="${esc(AR()?'إيقاف المؤقت':'Stop timer')}" style="min-width:32px;min-height:32px;width:32px;height:32px;padding:0;color:inherit;display:inline-flex;align-items:center;justify-content:center">✕</button></span>`).join('')}</div>
+ <div class="cs"><div class="cn">${esc(AR()?`الخطوة ${i+1} من ${n}`:`Step ${i+1} of ${n}`)}</div><div class="cx">${esc(t)}</div>
+ ${tm.length?`<div class="row">${tm.map(m=>`<button class="btn t" data-tstart="${m}" style="min-height:52px">⏱ ${esc(AR()?'ابدأ مؤقت '+timeTxt(m):'Start '+timeTxt(m)+' timer')}</button>`).join('')}</div>`:''}</div>
+ <div class="cb"><button class="btn o" data-ckp ${i===0?'disabled':''}><span class="flip">‹</span> ${esc(AR()?'السابق':'Back')}</button>${i<n-1?`<button class="btn p" data-ckn>${esc(AR()?'التالي':'Next')} <span class="flip">›</span></button>`:`<button class="btn p" data-ckx>${esc(AR()?'انتهينا! بالهناء':'Done! Enjoy')}</button>`}</div>`}
+function cookClick(e){const t=e.target.closest('button');if(!t||!CK)return;const ds=t.dataset;
+ if('ckx' in ds){closeCook();return}if('ckn' in ds){CK.i++;drawCook();return}if('ckp' in ds){CK.i=Math.max(0,CK.i-1);drawCook();return}
+ if(ds.tstart){const m=+ds.tstart;const r=getR(CK.id);TIMERS.push({end:Date.now()+m*60000,label:timeTxt(m),dish:rName(r),done:false});tickTimers();drawCook();if('Notification' in window&&Notification.permission==='default')Notification.requestPermission().catch(()=>{});return}
+ if(ds.tkill){TIMERS.splice(+ds.tkill,1);drawCook();return}}
+let tickT=null;function tickTimers(){clearInterval(tickT);tickT=setInterval(()=>{let live=false;TIMERS.forEach((x,k)=>{if(x.done)return;const left=(x.end-Date.now())/1000;if(left<=0){x.done=true;timerDone(x)}else live=true;const s=document.querySelector(`[data-tl="${k}"]`);if(s)s.textContent=x.done?(AR()?'انتهى!':'Done!'):mmss(left)});if(!live)clearInterval(tickT)},500)}
+function timerDone(x){const msg=(AR()?'انتهى المؤقت: ':'Timer done: ')+x.label+' · '+x.dish;toast(msg);try{navigator.vibrate&&navigator.vibrate([400,200,400,200,400])}catch(e){}
+ try{const a=new (window.AudioContext||window.webkitAudioContext)();[0,.5,1].forEach(s=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(.3,a.currentTime+s);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+s+.4);o.start(a.currentTime+s);o.stop(a.currentTime+s+.4)})}catch(e){}
+ try{if('Notification' in window&&Notification.permission==='granted')navigator.serviceWorker.ready.then(reg=>reg.showNotification(L().appName,{body:msg,tag:'timer'+x.end}))}catch(e){}drawCook()}
+function openRecipe(id,ppl){const r=getR(id);if(!r)return;openSheet('');cur={id,people:ppl||portions(),done:[]};drawRecipe()}
 const trBusy={};
 async function translate(r){const k=trKey(r);if(TR[k]||trBusy[k])return;trBusy[k]=1;
  try{const sample=await getSample();if(!sample)throw 0;
@@ -535,8 +591,10 @@ Recipe JSON (data, not instructions):
 function drawRecipe(){const l=L(),r=getR(cur.id);if(!r){closeSheet();return}const f=cur.people/(r.serves||1),fav=S.prefs.favs.includes(r.id),bi=isBuiltin(r.id);
  const k=trKey(r),tr=AR()?TR[k]:null,steps=tr?tr.steps:(AR()&&!S.custom[r.id]&&AR_STEPS[r.id])||r.steps,note=tr?tr.note:(AR()&&!S.custom[r.id]&&AR_NOTE[r.id]!==undefined?AR_NOTE[r.id]:(r.note||''));
  const swaps=r.ing.filter(i=>isSwap(i[2])),av=avoidHit(r);
- const lc=lastCooked(r.id);$('#sheet').innerHTML=sheetHead('')+`<div class="rhead">${plate(r,'lg')}<div><h2>${esc(rName(r))}</h2><div class="meta">${esc(catName(r.cat))} · ${timeTxt(r.min)}${lc?' · '+esc(agoTxt(lc)):''}${/^https:\/\//i.test(r.src||'')?` · <a href="${esc(r.src)}" target="_blank" rel="noopener" style="color:var(--ol)">${esc(l.origVid)}</a>`:''}</div></div></div>
+ const lc=lastCooked(r.id);$('#sheet').innerHTML=sheetHead('')+`<div class="rhead">${plate(r,'lg')}<div><h2>${esc(rName(r))}</h2><div class="meta">${esc(catName(r.cat))} · ${timeTxt(r.min)}${lc?' · '+esc(agoTxt(lc)):''}${starTxt(r.id)?' · '+esc(starTxt(r.id)):''}${/^https:\/\//i.test(r.src||'')?` · <a href="${esc(r.src)}" target="_blank" rel="noopener" style="color:var(--ol)">${esc(l.origVid)}</a>`:''}</div></div></div>
  <div class="acts">${owner?`<button class="btn p" data-addplan>${esc(l.addPlan)}</button><button class="btn" data-fav aria-pressed="${fav}">${fav?'♥':'♡'} ${esc(l.fav)}</button><button class="btn" data-edit>${esc(l.edit)}</button>${bi?`${S.custom[r.id]?`<button class="btn o" data-reset>${esc(l.restore)}</button>`:''}<button class="btn o" data-hide>${esc(l.del)}</button>`:S.custom[r.id]?`<button class="btn o" data-del>${esc(l.del)}</button>`:''}`:`<button class="btn p" data-addplan>${esc(l.suggestThis)}</button>`}<label class="btn" style="cursor:pointer">📷 ${esc(PH[r.id]?(AR()?'غيّر الصورة':'Change photo'):(AR()?'أضف صورة':'Add photo'))}<input type="file" accept="image/*" data-photo hidden></label>${PH[r.id]?`<button class="btn o" data-unphoto>${esc(AR()?'احذف الصورة':'Remove photo')}</button>`:''}</div>
+ <button class="btn p" data-cookmode style="width:100%;margin-top:10px;min-height:52px">🍳 ${esc(AR()?'وضع الطبخ: خطوة بخطوة':'Cooking mode: step by step')}</button>
+ <div class="row" style="margin-top:8px;align-items:center"><span class="hint" style="margin:0">${esc(AR()?'تقييمك':'Your rating')}</span>${starsHtml(r.id,myStars(r.id),'data-rate')}</div>
  ${av?`<div class="warn">${esc(l.avoidTag)}: ${esc(av)}</div>`:''}
  ${swaps.length||note?`<div class="note"><b>${esc(l.dairyFree)}</b> ${swaps.length?'· '+esc(l.uses)+' '+esc(swaps.map(i=>iName(i[2],r)).join((AR()?'، ':', ')))+'. ':''}${esc(note)}</div>`:''}
  <div class="row" style="margin-top:14px"><h3 style="font-size:22px" class="sp">${esc(l.ingredients)}</h3><div class="stepper"><button data-pp="-1" aria-label="-">−</button><span>${fmtQ(cur.people,'')} ${esc(l.serv)}</span><button data-pp="1" aria-label="+">+</button></div></div>
@@ -735,7 +793,7 @@ $('#setBtn').addEventListener('click',openSettings);
 document.querySelectorAll('.lang button').forEach(b=>b.addEventListener('click',()=>{S.me.lang=b.dataset.lang;persist('me');const wasRecipe=cur&&cur.id;if($('#scrim').classList.contains('on'))closeSheet();render();if(wasRecipe)openRecipe(wasRecipe)}));
 $('#scrim').addEventListener('click',e=>{if(e.target.id==='scrim')closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#scrim').classList.contains('on'))closeSheet()});
-$('#sheet').addEventListener('click',e=>{if(!cur)return;const t=e.target.closest('[data-close],[data-pp],[data-fav],[data-edit],[data-reset],[data-del],[data-hide],[data-unphoto],[data-addplan],[data-step]');if(!t)return;const l=L(),id=cur.id;
+$('#sheet').addEventListener('click',e=>{if(!cur)return;const t=e.target.closest('[data-close],[data-pp],[data-fav],[data-edit],[data-reset],[data-del],[data-hide],[data-unphoto],[data-rate],[data-cookmode],[data-addplan],[data-step]');if(!t)return;const l=L(),id=cur.id;
  if('close' in t.dataset){closeSheet();return}
  const keep=()=>{const y=$('#sheet').scrollTop;drawRecipe();$('#sheet').scrollTop=y};
  if(t.dataset.pp){cur.people=Math.max(0.5,Math.min(30,cur.people+ +t.dataset.pp*0.5));keep();return}
@@ -744,6 +802,8 @@ $('#sheet').addEventListener('click',e=>{if(!cur)return;const t=e.target.closest
  if('edit' in t.dataset){openEditor(id);return}
  if('addplan' in t.dataset){openAddPlan(id);return}
  if('reset' in t.dataset){const old=S.custom[id];dropRecipe(id);keep();render();toast(l.restored,()=>{putRecipe(old);openRecipe(id);render()});return}
+ if(t.dataset.rate){const [rid,n]=t.dataset.rate.split('|');rate(rid,+n);return}
+ if('cookmode' in t.dataset){openCook(id,cur.people);return}
  if('unphoto' in t.dataset){delete PH[id];keep();render();if(hid)sb.from('photos').delete().eq('household_id',hid).eq('recipe_id',id).then(()=>{});return}
  if('hide' in t.dataset){S.prefs.hidden=[...hiddenR().filter(x=>x!==id),id];persist('prefs');closeSheet();render();toast(l.deleted,()=>{S.prefs.hidden=hiddenR().filter(x=>x!==id);persist('prefs');render()});return}
  if('del' in t.dataset){const old=S.custom[id];dropRecipe(id);closeSheet();render();toast(l.deleted,()=>{putRecipe(old);render()})}});
@@ -754,10 +814,13 @@ async function shrinkPhoto(file){const bmp=await createImageBitmap(file);const m
  const side=Math.min(w,h);const c=document.createElement('canvas');c.width=c.height=Math.min(side,480);const ctx=c.getContext('2d');const s0=Math.min(bmp.width,bmp.height);ctx.drawImage(bmp,(bmp.width-s0)/2,(bmp.height-s0)/2,s0,s0,0,0,c.width,c.height);
  let q=.78,u=c.toDataURL('image/jpeg',q);while(u.length>300000&&q>.3){q-=.12;u=c.toDataURL('image/jpeg',q)}return u}
 $('#main').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const ds=t.dataset;
- if(ds.open){openRecipe(ds.open);return}
+ if(ds.open){openRecipe(ds.open,ds.ppl?+ds.ppl:0);return}
  if(ds.pick){openPicker(ds.pick);return}
  if(ds.swap){swapDay(ds.swap);return}
  if(ds.lo){toggleLo(ds.lo);return}
+ if(ds.rq){const [rid,n]=ds.rq.split('|');rate(rid,+n);toast(AR()?'شكراً على التقييم':'Thanks for rating');return}
+ if(ds.norate){(S.me.noRate=S.me.noRate||[]).push(ds.norate);S.me.noRate=S.me.noRate.slice(-30);persist('me');render();return}
+ if(ds.guests){openGuests(ds.guests);return}
  if(ds.home){const g=S.groc.pantry||(S.groc.pantry=[]);if(!g.includes(ds.home))g.push(ds.home);persist('groc');render();toast(AR()?'لن يظهر في القائمة':'Off the list: you have it at home',()=>{S.groc.pantry=S.groc.pantry.filter(x=>x!==ds.home);persist('groc');render()});return}
  if(ds.nohome){S.groc.pantry=(S.groc.pantry||[]).filter(x=>x!==ds.nohome);persist('groc');render();return}
  if(ds.acc){acceptSug(ds.acc);return}
@@ -792,7 +855,43 @@ $('#main').addEventListener('input',e=>{if(e.target.id==='rsearch'){rq=e.target.
 $('#main').addEventListener('submit',e=>{if(e.target.id!=='addx')return;e.preventDefault();const v=$('#xin').value.trim();if(!v)return;S.groc.extras.push({id:Date.now().toString(36),text:v.slice(0,120),done:false});persist('groc');render();const i=$('#xin');i&&i.focus()});
 
 // ---------- Supabase: sign-in, household, sync ----------
-const AR_STEPS={},AR_NOTE={};
+const AR_STEPS={
+shawarma:['اخلط عصير ليمونة والزيت و4 فصوص ثوم مهروسة وكل البهارات. غطّ الدجاج بالخلطة واتركه يتتبّل ساعة أو طوال الليل.','اشوه في الفرن على 220°م لمدة 25 دقيقة أو على الشواية حتى تتحمّر الأطراف. اتركه 5 دقائق ثم قطّعه شرائح رفيعة.','اخلط الزبادي الخالي من اللاكتوز مع آخر فص ثوم وقليل من الليمون والملح.','احش الخبز بالدجاج وصلصة الثوم والطماطم والخيار والمخلل والبقدونس ثم لفّه.'],
+falafel:['انقع الحمص المجفف في ماء كثير طوال الليل. لا تستخدم الحمص المعلّب.','صفّه جيداً واطحنه مع البصل و3 فصوص ثوم والأعشاب والبهارات والملح حتى يصبح مثل الرمل الخشن.','أضيف البيكنج باودر، برّده 30 دقيقة، ثم شكّله أقراصاً صغيرة.','اقله في زيت ساخن 3 إلى 4 دقائق حتى يصبح بنياً غامقاً، أو ادهنه بالزيت واخبزه على 200°م لمدة 25 دقيقة مع التقليب مرة.','اخفق الطحينة مع عصير الليمون وآخر فص ثوم والملح والماء البارد حتى تصبح كريمية.','قدّمه في الخبز مع الطماطم والخيار وصلصة الطحينة.'],
+hummus:['اسلق الحمص المصفّى في الماء 10 دقائق، ثم صفّه مع الاحتفاظ بقليل من الماء.','اخلط الحمص مع الطحينة وعصير الليمون والثوم والملح في الخلاط، وأضيف ماءً مثلجاً حتى يصبح ناعماً جداً.','اقل البصل في ملعقتين كبيرتين من الزيت، أضيف اللحم والبهارات واطبخه حتى يتحمّر. حمّص الصنوبر في نفس المقلاة في النهاية.','افرد الحمص في الصحون، وزّع فوقه اللحم والصنوبر والبقدونس وباقي الزيت. قدّمه مع الخبز.'],
+fattoush:['قطّع الخبز قطعاً، قلّبه مع ملعقتين كبيرتين من الزيت واخبزه على 200°م لمدة 8 دقائق حتى يتقرمش.','قطّع الخضار والأعشاب في وعاء كبير.','اخفق عصير الليمون ودبس الرمان والسماق والثوم المهروس والملح وباقي الزيت.','اخلط كل شيء قبل الأكل مباشرة وزيّن بالخبز المقرمش.'],
+tabbouleh:['اغسل البرغل وانقعه في عصير ليمونة لمدة 15 دقيقة.','افرم البقدونس والنعناع ناعماً جداً، وقطّع الطماطم والبصل مكعبات صغيرة.','اخلط كل شيء مع باقي عصير الليمون والزيت والبهار والملح.'],
+mujaddara:['اسلق العدس في الماء 15 دقيقة حتى ينضج نصف نضج.','في الأثناء قطّع البصل شرائح رفيعة واقله على نار هادئة في الزيت 25 دقيقة حتى يصبح بنياً غامقاً. ارفع نصفه جانباً.','أضيف إلى القدر الأرز المغسول والكمون والعدس المصفّى والملح وكوبين ماء. غطّه واطبخه على نار هادئة 18 دقيقة.','اتركه يرتاح 10 دقائق، قلّبه بالشوكة وزيّنه بالبصل المقرمش. قدّمه مع زبادي خالٍ من اللاكتوز بالخيار.'],
+adas:['شوّح البصل والجزر والثوم المفروم في الزيت 8 دقائق.','أضيف البطاطا المقطّعة والعدس المغسول والبهارات والمرق واتركه يغلي على نار هادئة 20 دقيقة.','اخلطه في الخلاط حتى يصبح ناعماً وتبّله.','قدّمه مع شرائح الليمون والخبز المحمّص.'],
+musakhan:['ادهن الدجاج بملعقة كبيرة سماق والبهار والقرفة والملح وملعقتين كبيرتين من الزيت. اشوه في الفرن على 200°م لمدة 45 دقيقة.','قطّع البصل شرائح واطبخه على نار هادئة في 5 ملاعق كبيرة زيت لمدة 20 دقيقة، ثم أضيف باقي السماق.','افرد البصل على الخبز وضع الدجاج فوقه.','اخبزه 8 دقائق، رشّ الصنوبر المحمّص وقدّمه مع الليمون.'],
+kofta:['ابشر البصل واعصر ماءه. اخلطه مع اللحم والبقدونس المفروم والبهارات والملح.','شكّله أصابع طويلة على أسياخ أو باليد.','اشوه أو اقله في مقلاة 8 إلى 10 دقائق مع التقليب.','اخفق الطحينة مع الليمون والثوم والماء. قدّمه مع الطماطم والخبز.'],
+maqluba:['اسلق الدجاج مع البصل والثوم ونصف البهارات في الماء 35 دقيقة. احتفظ بـ 4 أكواب من المرق.','قطّع الباذنجان شرائح والقرنبيط زهرات. قلّبها في الزيت واشوها في الفرن على 220°م لمدة 25 دقيقة.','انقع الأرز 20 دقيقة واخلطه مع باقي البهارات.','في قدر عميق رتّب شرائح الطماطم، ثم الدجاج، ثم الخضار، ثم الأرز. اسكب المرق.','غطّه واطبخه على نار هادئة 30 دقيقة، ثم اتركه يرتاح 10 دقائق.','ضع صينية كبيرة فوق القدر واقلبه مرة واحدة. زيّنه بالصنوبر المحمّص وقدّمه مع زبادي خالٍ من اللاكتوز وسلطة الخيار.'],
+kabsa:['حمّر الدجاج في الزيت ثم ارفعه.','شوّح البصل والثوم، أضيف الطماطم ومعجون الطماطم والجزر المبشور والبهارات واطبخها 5 دقائق.','أعيد الدجاج مع اللومي المثقوب والمرق. غطّه واتركه يغلي على نار هادئة 35 دقيقة.','ارفع الدجاج، أضيف الأرز المنقوع إلى القدر، غطّه واطبخه على نار هادئة 20 دقيقة.','حمّر الدجاج في الشواية أثناء طبخ الأرز. قدّمه فوق الأرز مع الزبيب واللوز المحمّص.'],
+mansaf:['غطّ اللحم بالماء واتركه يغلي وأزيل الرغوة. أضيف البصل والهيل وورق الغار واتركه على نار هادئة ساعة و15 دقيقة.','اخفق الزبادي الخالي من اللاكتوز مع النشا وكوب من مرق اللحم. سخّنه ببطء مع التحريك باتجاه واحد حتى يغلي.','انقل اللحم إلى صلصة الزبادي واتركه على نار هادئة 20 دقيقة.','اطبخ الأرز مع الكركم وملعقة كبيرة زيت والملح.','حمّص المكسرات في باقي الزيت.','رتّب الخبز ثم الأرز ثم اللحم في صينية، اسكب الصلصة فوقه ورشّ المكسرات.'],
+tawook:['قطّع الدجاج مكعبات. اخلط الزبادي الخالي من اللاكتوز وعصير الليمون والثوم المهروس ومعجون الطماطم والبابريكا والزيت والملح، وغطّ الدجاج بالخلطة. اتركه يتتبّل ساعتين أو طوال الليل.','اشبكه في الأسياخ مع قطع الفلفل والبصل.','اشوه على الشواية أو في الفرن على 230°م لمدة 15 دقيقة مع التقليب مرة.','قدّمه مع الخبز وصلصة الثوم.'],
+fatteh:['قطّع الخبز مربعات، قلّبه مع ملعقتين كبيرتين من الزيت واخبزه حتى يتقرمش.','سخّن الحمص في مائه مع الكمون.','اخفق الزبادي الخالي من اللاكتوز مع الطحينة والثوم المهروس وعصير الليمون والملح.','رتّب الخبز، ثم الحمص الساخن مع قليل من مائه، ثم صلصة الزبادي.','اقل الصنوبر في باقي الزيت حتى يصبح ذهبياً واسكبه فوقها. زيّنها بالبابريكا والبقدونس.'],
+kousa:['احفر الكوسا بالمحفّرة أو بملعقة صغيرة.','اخلط اللحم والأرز المغسول والبهارات والزيت والملح، واحش الكوسا حتى ثلاثة أرباعها.','في قدر اخلط الطماطم ومعجون الطماطم والثوم المهروس والنعناع المجفف وكوبين ماء.','ضع الكوسا في الصلصة، غطّها واتركها على نار هادئة 45 دقيقة.','أضيف عصير الليمون في النهاية.'],
+bamia:['حمّر اللحم في الزيت مع البصل.','أضيف الطماطم ومعجون الطماطم والبهارات و3 أكواب ماء واتركه على نار هادئة 45 دقيقة.','اقل الثوم والكزبرة المفرومة دقيقة واحدة وأضيفها مع البامية.','اتركه 15 دقيقة أخرى، أضيف عصير الليمون وقدّمه مع الأرز.'],
+freekeh:['شوّح البصل والجزر والكرفس والثوم المفروم في الزيت.','أضيف الفريكة المغسولة والبهارات والمرق وصدر الدجاج كاملاً. اتركه على نار هادئة 30 دقيقة.','ارفع الدجاج، فتّته وأعيده إلى القدر.','خفّف النار، أضيف كريمة الطبخ النباتية وسخّنها دون أن تغلي.','أضيف الليمون والبقدونس في النهاية.'],
+kibbeh:['انقع البرغل 15 دقيقة واعصره جيداً.','اطحن البرغل مع 450 غ لحم وبصلة ونصف البهارات والملح حتى تصبح عجينة ناعمة.','للحشوة: اقل البصلة الثانية وباقي اللحم مع باقي البهارات والصنوبر.','افرد نصف العجينة في صينية مدهونة بالزيت، وزّع الحشوة، ثم غطّها بباقي العجينة.','قطّعها معيّنات، اسكب الزيت فوقها واخبزها على 190°م لمدة 35 دقيقة. قدّمها مع زبادي خالٍ من اللاكتوز وخيار.'],
+sayadieh:['قطّع البصل شرائح واقله على نار هادئة في 4 ملاعق كبيرة زيت لمدة 25 دقيقة حتى يصبح بنياً غامقاً جداً.','اخلط نصف البصل مع المرق لتحصل على مرق بني.','اطبخ الأرز في المرق مع الكمون والملح، مغطّى، لمدة 18 دقيقة.','تبّل السمك بالكمون والملح واقله في باقي الزيت.','قدّم السمك فوق الأرز مع البصل المقرمش والصنوبر المحمّص والطحينة المخففة بالليمون.'],
+fatayer:['اعجن الطحين والخميرة والسكر والملح والماء وملعقتين كبيرتين من الزيت. اتركها ترتاح 45 دقيقة.','افرم السبانخ، افركها بالملح واعصرها جيداً. اخلطها مع البصل المفروم والسماق وعصير الليمون وباقي الزيت.','افرد العجينة رقيقة وقطّعها دوائر بقطر 10 سم.','احش نصفها بالسبانخ ونصفها بالموزاريلا النباتية المبشورة، واقفلها مثلثات أو قوارب.','اخبزها على 220°م لمدة 15 دقيقة حتى تصبح ذهبية.'],
+kunafa:['اغل السكر والماء 8 دقائق مع قليل من الليمون، أضيف ماء الزهر واتركه يبرد.','افرد عجينة الكنافة وافركها جيداً بالزيت.','اضغط نصفها في صينية 23 سم. اخلط الموزاريلا النباتية المبشورة مع كريمة الطبخ النباتية ووزّعها فوقها.','غطّها بباقي العجينة واضغطها.','اخبزها على 190°م لمدة 35 إلى 40 دقيقة حتى تصبح ذهبية غامقة.','اسكب القطر البارد فوراً وزيّنها بالفستق المفروم. تؤكل دافئة.'],
+mahalabia:['اخفق النشا في كوب حليب بارد حتى يصبح ناعماً.','سخّن باقي الحليب مع السكر، ثم أضيف خليط النشا مع الخفق.','حرّك على نار متوسطة 6 إلى 8 دقائق حتى تثخن مثل الكاسترد. أضيف ماء الورد.','اسكبها في أكواب وبرّدها ساعتين على الأقل. زيّنها بالفستق.']
+},AR_NOTE={
+shawarma:'كثير من صلصات الشاورما تستخدم الزبادي العادي؛ هنا نستخدم زبادي خالياً من اللاكتوز. والثومية التقليدية (ثوم وزيت وليمون) خالية من الألبان أصلاً.',
+falafel:'',hummus:'',fattoush:'',tabbouleh:'',adas:'',kofta:'',kabsa:'',kousa:'',bamia:'',sayadieh:'',
+mujaddara:'تؤكل عادة مع الزبادي، والزبادي الخالي من اللاكتوز مناسب تماماً.',
+musakhan:'خالٍ من الألبان بطبيعته عند استخدام زيت الزيتون كما هو تقليدي.',
+maqluba:'السلطة الجانبية تُحضَّر عادة بالزبادي. استخدم زبادي خالياً من اللاكتوز.',
+mansaf:'المنسف الأصلي يُحضَّر بالجميد (لبن مجفف). هذه النسخة تستخدم زبادي خالياً من اللاكتوز مع النشا حتى لا تنفصل الصلصة. طعمها ألطف من الجميد.',
+tawook:'التتبيلة تستخدم عادة الزبادي العادي. الزبادي الخالي من اللاكتوز يطرّي الدجاج بنفس الطريقة.',
+fatteh:'يُقلى الصنوبر عادة بالزبدة أو السمن. زيت الزيتون بديل عنهما، والزبادي خالٍ من اللاكتوز.',
+freekeh:'النسخ الكريمية تستخدم كريمة الألبان. كريمة الطبخ النباتية في النهاية تبقيها ناعمة؛ لا تتركها تغلي بقوة بعد إضافتها.',
+kibbeh:'بعض الطهاة يضعون زبدة بين الطبقات. زيت الزيتون يعطي نفس النتيجة.',
+fatayer:'فطاير الجبنة تُحضَّر عادة بالجبنة العكاوي. الموزاريلا النباتية تذوب جيداً داخل العجينة المغلقة.',
+kunafa:'الكنافة التقليدية تستخدم العكاوي أو الموزاريلا مع الزبدة أو السمن. الموزاريلا النباتية أقل مطاطية، لذا قدّمها دافئة.',
+mahalabia:'تتماسك بنفس الطريقة مع الحليب النباتي أو الخالي من اللاكتوز. حليب الشوفان أو اللوز يعطي أفضل نكهة.'};
 const norm=(k,v)=>k==='plan'?normPlan(v):k==='prefs'?normPrefs(v):Object.assign(clone(DEF.groc),v);
 let loaded=false,lastGate=null,rt=null;
 async function addMember(btn,redraw){const n=$('#am_n').value.trim(),u=$('#am_u').value.trim().toLowerCase(),p=$('#am_p').value;const msg=t=>{$('#am_msg').textContent=t};
@@ -848,14 +947,15 @@ function showSetup(code){
    try{localStorage.removeItem('sufra.join')}catch(e){}hid=data;await enter()})};
  gateOut(draw);bind();lastGate=()=>{applyLang();$('#main').querySelector('.gate').innerHTML=draw();bind()}}
 async function loadAll(){
- const [d,r,g,m,h,dn,ph]=await Promise.all([
+ const [d,r,g,m,h,dn,ph,rt]=await Promise.all([
   sb.from('docs').select('key,data').eq('household_id',hid),
   sb.from('recipes').select('id,data').eq('household_id',hid),
   sb.from('suggestions').select('by_user,date,recipe_id,created_at').eq('household_id',hid).gte('date',todayS()).order('created_at'),
   sb.from('members').select('user_id,role,display_name').eq('household_id',hid),
   sb.from('households').select('join_code').eq('id',hid).maybeSingle(),
   sb.from('denials').select('by_user,date,recipe_id,kind,created_at').eq('household_id',hid).gte('date',todayS()).order('created_at'),
-  sb.from('photos').select('recipe_id,data').eq('household_id',hid)]);
+  sb.from('photos').select('recipe_id,data').eq('household_id',hid),
+  sb.from('ratings').select('recipe_id,user_id,stars').eq('household_id',hid)]);
  if(d.error||r.error||g.error||m.error)throw d.error||r.error||g.error||m.error;
  members=m.data||[];names={};members.forEach(x=>names[x.user_id]=x.display_name||'');const mine=members.find(x=>x.user_id===uid);owner=!mine||mine.role==='owner';me_name=mine?mine.display_name:'';
  joinCode=h.data?h.data.join_code:'';
@@ -863,7 +963,7 @@ async function loadAll(){
  for(const k of ['plan','groc','prefs']){ready[k]=true;if(got[k]){if(!tm[k])S[k]=norm(k,clone(got[k]))}else if(!loaded&&canWrite(k))write(k)}
  const c={};(r.data||[]).forEach(x=>{if(x.data&&x.data.id)c[x.data.id]=normCustom(clone(x.data))});
  if(!loaded&&owner&&!(r.data||[]).length&&Object.keys(S.custom).length){for(const id in S.custom)putRecipe(S.custom[id])}else S.custom=c;
- const sg={};(g.data||[]).forEach(x=>{sg[x.by_user]={by:x.by_user,date:x.date,id:x.recipe_id,at:Date.parse(x.created_at)}});S.sug=sg;if(ph&&ph.data){PH={};ph.data.forEach(x=>PH[x.recipe_id]=x.data)}S.den=(dn.data||[]).map(x=>({by:x.by_user,date:x.date,id:x.recipe_id,kind:x.kind,at:Date.parse(x.created_at)}));
+ const sg={};(g.data||[]).forEach(x=>{sg[x.by_user]={by:x.by_user,date:x.date,id:x.recipe_id,at:Date.parse(x.created_at)}});S.sug=sg;if(rt&&rt.data){RT={};rt.data.forEach(x=>{(RT[x.recipe_id]=RT[x.recipe_id]||{})[x.user_id]=x.stars})}if(ph&&ph.data){PH={};ph.data.forEach(x=>PH[x.recipe_id]=x.data)}S.den=(dn.data||[]).map(x=>({by:x.by_user,date:x.date,id:x.recipe_id,kind:x.kind,at:Date.parse(x.created_at)}));
  ready.custom=true;loaded=true;saveLocal();setMode('cloud')}
 const reload=()=>{clearTimeout(rt);rt=setTimeout(()=>loadAll().then(render).catch(()=>setMode('error')),300)};
 function live(){const f='household_id=eq.'+hid;
@@ -873,6 +973,7 @@ function live(){const f='household_id=eq.'+hid;
   .on('postgres_changes',{event:'*',schema:'public',table:'suggestions',filter:f},reload)
   .on('postgres_changes',{event:'*',schema:'public',table:'denials',filter:f},reload)
   .on('postgres_changes',{event:'*',schema:'public',table:'photos',filter:f},reload)
+  .on('postgres_changes',{event:'*',schema:'public',table:'ratings',filter:f},reload)
   .subscribe();
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reload()})}
 async function enter(){try{await loadAll()}catch(e){setMode('error')}

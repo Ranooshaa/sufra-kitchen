@@ -643,6 +643,11 @@ function openSettings(){const draw=()=>{const l=L();return sheetHead(esc(l.setti
  <label class="f">${esc(l.weekStarts)}</label><div class="seg">${[6,0,1].map(v=>`<button data-ws="${v}" aria-pressed="${S.prefs.ws===v}">${esc(new Date(2026,0,4+((v+7)%7),12).toLocaleDateString(loc(),{weekday:'long'}))}</button>`).join('')}</div>`:''}
  <label class="f">${esc(l.notif)}</label><button class="btn p" data-push>${esc(l.notifOn)}</button><p class="hint" id="pushMsg">${/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone?esc(l.notifIOS):''}</p>
  <label class="f">${esc(l.household)}</label>${members.map(m=>`<div class="mem"><span>${esc(m.display_name||'—')}${m.user_id===uid?' ✓':''}</span><small class="hint" style="margin:0">${esc(m.role==='owner'?l.owner:l.memberL)}</small></div>`).join('')}
+ ${owner?`<label class="f">${esc(AR()?'أضف فرداً من العائلة':'Add a family member')}</label><p class="hint" style="margin-top:0">${esc(AR()?'اختر له اسم مستخدم وكلمة مرور مؤقتة. سيُطلب منه تغييرها عند أول دخول.':'Choose a username and a temporary password. They will be asked to change it the first time they sign in.')}</p>
+ <input class="fi" id="am_n" placeholder="${esc(AR()?'الاسم، مثلاً: أحمد':'Name, for example: Ahmad')}" style="margin-bottom:6px">
+ <input class="fi" id="am_u" dir="ltr" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="${esc(AR()?'اسم المستخدم':'Username')}" style="margin-bottom:6px">
+ <input class="fi" id="am_p" dir="ltr" autocomplete="new-password" placeholder="${esc(AR()?'كلمة مرور مؤقتة (6 أحرف على الأقل)':'Temporary password (6+ characters)')}">
+ <div class="acts" style="margin-top:8px"><button class="btn p sm" data-addmem>${esc(AR()?'أضف':'Add')}</button></div><p class="hint" id="am_msg"></p>`:''}
  ${owner&&joinCode?`<label class="f">${esc(l.invite)}</label><p class="hint" style="margin-top:0">${esc(l.inviteHint)}</p><input class="fi" dir="ltr" readonly value="${esc(inviteLink())}" aria-label="${esc(l.invite)}"><div class="acts" style="margin-top:8px"><button class="btn sm" data-copyinv>${esc(l.copyLink)}</button><a class="btn t sm" href="${esc(waLink(l.inviteWA(inviteLink())))}" target="_blank" rel="noopener">${esc(l.waSend)}</a></div>`:''}
  <label class="f">${esc(l.home)}</label><p class="hint" style="margin-top:0">${esc(l.homeHint)}</p>
  <div class="acts"><button class="btn o sm" data-signout>${esc(l.signOut)}</button></div>
@@ -653,6 +658,7 @@ function openSettings(){const draw=()=>{const l=L();return sheetHead(esc(l.setti
   else if(t.dataset.kd){S.prefs.kids=Math.max(0,Math.min(10,S.prefs.kids+ +t.dataset.kd))}
   else if(t.dataset.ws){S.prefs.ws=+t.dataset.ws}
   else if('push' in t.dataset){enablePush();return}
+  else if('addmem' in t.dataset){addMember(t,()=>{sh.innerHTML=draw()});return}
   else if('copyinv' in t.dataset){navigator.clipboard.writeText(inviteLink()).then(()=>toast(L().linkCopied),()=>{});return}
   else if('signout' in t.dataset){sb.auth.signOut().then(()=>{try{localStorage.removeItem(LS)}catch(e){}location.reload()});return}
   else return;
@@ -709,6 +715,22 @@ $('#main').addEventListener('submit',e=>{if(e.target.id!=='addx')return;e.preven
 const AR_STEPS={},AR_NOTE={};
 const norm=(k,v)=>k==='plan'?normPlan(v):k==='prefs'?normPrefs(v):Object.assign(clone(DEF.groc),v);
 let loaded=false,lastGate=null,rt=null;
+async function addMember(btn,redraw){const n=$('#am_n').value.trim(),u=$('#am_u').value.trim().toLowerCase(),p=$('#am_p').value;const msg=t=>{$('#am_msg').textContent=t};
+ if(!/^[a-z0-9_.-]{3,30}$/.test(u)){msg(AR()?'اسم المستخدم: 3 أحرف إنجليزية أو أرقام على الأقل، بدون مسافات.':'Username: at least 3 letters or numbers, no spaces.');return}
+ if(p.length<6){msg(AR()?'كلمة المرور 6 أحرف على الأقل.':'The password needs at least 6 characters.');return}
+ btn.disabled=true;const {data,error}=await sb.functions.invoke('add_member',{body:{name:n,username:u,password:p}});btn.disabled=false;
+ if(error){let e='';try{e=(await error.context.json()).error}catch(x){}msg(e==='taken'?(AR()?'اسم المستخدم مأخوذ، اختر غيره.':'That username is taken, pick another.'):(AR()?'تعذّرت الإضافة. حاول مرة أخرى.':'Could not add them. Please try again.'));return}
+ const m=await sb.from('members').select('user_id,role,display_name').eq('household_id',hid);if(m.data){members=m.data;members.forEach(x=>names[x.user_id]=x.display_name||'')}
+ redraw();$('#am_msg').textContent=(AR()?`تمت الإضافة ✓ اسم المستخدم: ${u} · كلمة المرور المؤقتة: ${p}`:`Added ✓ Username: ${u} · Temporary password: ${p}`)}
+function showChangePw(){const draw=()=>`<h2>${esc(AR()?'اختر كلمة مرور جديدة':'Choose a new password')}</h2><p>${esc(AR()?'هذه أول مرة تدخل فيها. غيّر كلمة المرور المؤقتة.':'This is your first sign-in. Please replace the temporary password.')}</p><div class="card"><form id="cp">
+ <label class="f" for="cp1" style="margin-top:0">${esc(AR()?'كلمة المرور الجديدة (6 أحرف على الأقل)':'New password (at least 6 characters)')}</label><input class="fi" id="cp1" type="password" dir="ltr" minlength="6" required autocomplete="new-password">
+ <label class="f" for="cp2">${esc(AR()?'أعد كتابتها':'Type it again')}</label><input class="fi" id="cp2" type="password" dir="ltr" minlength="6" required autocomplete="new-password">
+ <button class="btn p" style="width:100%;margin-top:10px">${esc(AR()?'حفظ':'Save')}</button></form><div id="cp_msg"></div></div>`;
+ const bind=()=>{$('#cp').addEventListener('submit',async e=>{e.preventDefault();const a=$('#cp1').value,b=$('#cp2').value;const msg=t=>$('#cp_msg').innerHTML=`<div class="warn">${esc(t)}</div>`;
+  if(a!==b){msg(AR()?'الكلمتان غير متطابقتين.':'The two passwords do not match.');return}
+  const {error}=await sb.auth.updateUser({password:a,data:{must_change:false}});if(error){msg((AR()?'تعذّر الحفظ: ':'Could not save: ')+(/same|different/i.test(error.message)?(AR()?'اختر كلمة مختلفة عن المؤقتة.':'choose a different password from the temporary one.'):error.message));return}
+  location.reload()})};
+ gateOut(draw);bind();lastGate=()=>{applyLang();$('#main').querySelector('.gate').innerHTML=draw();bind()}}
 function inviteLink(){return location.origin+location.pathname+'#join-'+joinCode}
 const b64u=x=>{const p='='.repeat((4-x.length%4)%4);const b=atob((x+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
 function gateOut(fn){lastGate=fn;document.body.classList.add('out');applyLang();$('#main').innerHTML=`<div class="gate"><svg class="plate xl" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="#f4eee6" stroke="#d9cdbf" stroke-width="2"/><circle cx="50" cy="50" r="33" fill="#e9e0d4"/><path d="M26 50c0-14 11-23 24-23s24 9 24 23-11 21-24 21-24-7-24-21z" fill="#b9552f"/><circle cx="42" cy="46" r="3" fill="#4b5d23"/><circle cx="58" cy="54" r="3" fill="#4b5d23"/></svg>${fn()}</div>`}
@@ -791,6 +813,7 @@ window.addEventListener('hashchange',()=>{if(hid)route()});
  if(location.search.includes('code='))history.replaceState(null,'',location.pathname+location.hash);
  if(!session){showSignIn();sb.auth.onAuthStateChange((ev,ss)=>{if(ss&&!uid)location.reload()});return}
  uid=session.user.id;
+ if(session.user.user_metadata&&session.user.user_metadata.must_change){showChangePw();return}
  let pj='';try{pj=localStorage.getItem('sufra.join')||''}catch(e){}
  const {data:mm}=await sb.from('members').select('household_id').eq('user_id',uid).limit(1);
  if(mm&&mm.length){hid=mm[0].household_id;try{localStorage.removeItem('sufra.join')}catch(e){}await enter()}

@@ -36,11 +36,26 @@ Deno.serve(async (req) => {
       const taken = /already|exists|registered/i.test(ce?.message || "");
       return json({ error: taken ? "taken" : (ce?.message || "failed") }, taken ? 409 : 400);
     }
+    const family = String(body.family || "").trim().slice(0, 40);
+    let target = me[0].household_id, role = "member";
+    if (family) {
+      // A new family with its own plan and grocery list that shares the caller's recipe library.
+      const { data: mine } = await admin.from("households").select("id,library_id").eq("id", me[0].household_id).single();
+      const { data: nh, error: he } = await admin.from("households")
+        .insert({ name: family, library_id: mine?.library_id || mine?.id }).select("id").single();
+      if (he || !nh) {
+        await admin.auth.admin.deleteUser(cu.user.id);
+        return json({ error: he?.message || "failed" }, 400);
+      }
+      target = nh.id;
+      role = "owner";
+    }
     const { error: me2 } = await admin.from("members").insert({
-      household_id: me[0].household_id, user_id: cu.user.id, role: "member", display_name: name || username,
+      household_id: target, user_id: cu.user.id, role, display_name: name || username,
     });
     if (me2) {
       await admin.auth.admin.deleteUser(cu.user.id);
+      if (family) await admin.from("households").delete().eq("id", target);
       return json({ error: me2.message }, 400);
     }
     return json({ ok: true });

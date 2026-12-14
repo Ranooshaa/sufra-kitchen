@@ -479,8 +479,8 @@ const fmtDay=(s,o)=>parseYmd(s).toLocaleDateString(loc(),o);
 const portions=()=>S.prefs.adults+S.prefs.kids*0.5;
 const hh=()=>L().hh(S.prefs.adults,S.prefs.kids);
 const hiddenR=()=>S.prefs.hidden||[];
-const allR=()=>{const hd=hiddenR();const out=R.filter(r=>!hd.includes(r.id)).map(r=>S.custom[r.id]||r);for(const id in S.custom)if(!R.some(r=>r.id===id))out.push(S.custom[id]);return out};
-const getR=id=>S.custom[id]||R.find(r=>r.id===id);
+const allR=()=>{const hd=hiddenR();const out=R.filter(r=>!hd.includes(r.id)).map(r=>S.custom[r.id]||r);for(const id in S.custom)if(!R.some(r=>r.id===id))out.push(S.custom[id]);for(const id in SH)if(!S.custom[id]&&!isBuiltin(id)&&!hd.includes(id))out.push(SH[id]);return out};
+const getR=id=>S.custom[id]||R.find(r=>r.id===id)||SH[id];
 const isBuiltin=id=>R.some(r=>r.id===id);
 const rName=r=>AR()?(TR[trKey(r)]?.name||(!S.custom[r.id]&&AR_NAME[r.id])||r.name):r.name;
 const iName=(n,r)=>{if(!AR())return n;const k=n.toLowerCase();if(AR_ING[k])return AR_ING[k];const t=r&&TR[trKey(r)];if(t&&t.ing){const i=r.ing.findIndex(x=>x[2]===n);if(i>=0&&t.ing[i])return t.ing[i]}return n};
@@ -494,7 +494,9 @@ function fmtQ(q,u){if(!q)return'';
  if(best[0]===1){w++;best=FR[0]}if(w>=10){w=Math.round(q);best=FR[0]}
  const n=(w||'')+best[1];return (n||'0')+(u?' '+uName(u)+(!AR()&&u==='clove'&&q>1?'s':''):'')}
 function shade(hex,p){const n=parseInt(hex.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;const t=p<0?0:255,a=Math.abs(p);r=Math.round((t-r)*a+r);g=Math.round((t-g)*a+g);b=Math.round((t-b)*a+b);return'rgb('+r+','+g+','+b+')'}
-let PH={},RT={};
+let PH={},RT={},SH={},SHBY={},FAM=[],PHOWN={};
+const famName=h=>{const f=FAM.find(x=>x.id===h);return f?f.name:''};
+const isShared=id=>!S.custom[id]&&!isBuiltin(id)&&!!SH[id];
 const avgStars=id=>{const v=Object.values(RT[id]||{});return v.length?v.reduce((a,b)=>a+b,0)/v.length:0};
 const myStars=id=>(RT[id]||{})[uid]||0;
 function rate(id,n){(RT[id]=RT[id]||{})[uid]=n;render();if(cur&&cur.id===id){const y=$('#sheet').scrollTop;drawRecipe();$('#sheet').scrollTop=y}if(hid)sb.from('ratings').upsert({household_id:hid,recipe_id:id,user_id:uid,stars:n,updated_at:new Date().toISOString()}).then(({error})=>{if(error)setMode('error')})}
@@ -709,7 +711,8 @@ function drawRecipe(){const l=L(),r=getR(cur.id);if(!r){closeSheet();return}cons
  const k=trKey(r),tr=AR()?TR[k]:null,steps=tr?tr.steps:(AR()&&!S.custom[r.id]&&AR_STEPS[r.id])||r.steps,note=tr?tr.note:(AR()&&!S.custom[r.id]&&AR_NOTE[r.id]!==undefined?AR_NOTE[r.id]:(r.note||''));
  const swaps=r.ing.filter(i=>isSwap(i[2])),av=avoidHit(r);
  const lc=lastCooked(r.id);$('#sheet').innerHTML=sheetHead('')+`<div class="rhead">${plate(r,'lg')}<div><h2>${esc(rName(r))}</h2><div class="meta">${esc(catName(r.cat))} · ${timeTxt(r.min)}${lc?' · '+esc(agoTxt(lc)):''}${starTxt(r.id)?' · '+esc(starTxt(r.id)):''}${/^https:\/\//i.test(r.src||'')?` · <a href="${esc(r.src)}" target="_blank" rel="noopener" style="color:var(--ol)">${esc(l.origVid)}</a>`:''}</div></div></div>
- <div class="acts">${owner?`<button class="btn p" data-addplan>${esc(l.addPlan)}</button><button class="btn" data-fav aria-pressed="${fav}">${fav?'♥':'♡'} ${esc(l.fav)}</button><button class="btn" data-edit>${esc(l.edit)}</button>${bi?`${S.custom[r.id]?`<button class="btn o" data-reset>${esc(l.restore)}</button>`:''}<button class="btn o" data-hide>${esc(l.del)}</button>`:S.custom[r.id]?`<button class="btn o" data-del>${esc(l.del)}</button>`:''}`:`<button class="btn p" data-addplan>${esc(l.suggestThis)}</button>`}<label class="btn" style="cursor:pointer">📷 ${esc(PH[r.id]?(AR()?'غيّر الصورة':'Change photo'):(AR()?'أضف صورة':'Add photo'))}<input type="file" accept="image/*" data-photo hidden></label>${PH[r.id]?`<button class="btn o" data-unphoto>${esc(AR()?'احذف الصورة':'Remove photo')}</button>`:''}</div>
+ <div class="acts">${owner?`<button class="btn p" data-addplan>${esc(l.addPlan)}</button><button class="btn" data-fav aria-pressed="${fav}">${fav?'♥':'♡'} ${esc(l.fav)}</button>${isShared(r.id)?'':`<button class="btn" data-edit>${esc(l.edit)}</button>`}${isShared(r.id)?`<button class="btn o" data-hide>${esc(l.del)}</button>`:bi?`${S.custom[r.id]?`<button class="btn o" data-reset>${esc(l.restore)}</button>`:''}<button class="btn o" data-hide>${esc(l.del)}</button>`:S.custom[r.id]?`<button class="btn o" data-del>${esc(l.del)}</button>`:''}`:`<button class="btn p" data-addplan>${esc(l.suggestThis)}</button>`}<label class="btn" style="cursor:pointer">📷 ${esc(PH[r.id]?(AR()?'غيّر الصورة':'Change photo'):(AR()?'أضف صورة':'Add photo'))}<input type="file" accept="image/*" data-photo hidden></label>${PHOWN[r.id]?`<button class="btn o" data-unphoto>${esc(AR()?'احذف الصورة':'Remove photo')}</button>`:''}</div>
+ ${isShared(r.id)&&famName(SHBY[r.id])?`<p class="hint" style="margin:8px 0 0">${esc(AR()?`من مكتبة ${famName(SHBY[r.id])}. هم فقط يستطيعون تعديلها.`:`From ${famName(SHBY[r.id])}. Only they can edit it.`)}</p>`:''}
  <button class="btn p" data-cookmode style="width:100%;margin-top:10px;min-height:52px">🍳 ${esc(AR()?'وضع الطبخ: خطوة بخطوة':'Cooking mode: step by step')}</button>
  <div class="row" style="margin-top:8px;align-items:center"><span class="hint" style="margin:0">${esc(AR()?'تقييمك':'Your rating')}</span>${starsHtml(r.id,myStars(r.id),'data-rate')}</div>
  ${av?`<div class="warn">${esc(l.avoidTag)}: ${esc(av)}</div>`:''}
@@ -878,7 +881,7 @@ ${link?'Video link (for reference only, you cannot open it): '+link+'\n':''}Capt
 function openSettings(){const draw=()=>{const l=L();return sheetHead(esc(l.settings))+`
  ${owner?`<label class="f">${esc(l.adults)}</label><div class="stepper"><button data-ad="-1" aria-label="-">−</button><span>${S.prefs.adults}</span><button data-ad="1" aria-label="+">+</button></div>
  <label class="f">${esc(l.kids)}</label><div class="stepper"><button data-kd="-1" aria-label="-">−</button><span>${S.prefs.kids}</span><button data-kd="1" aria-label="+">+</button></div><p class="hint">${esc(l.kidsHint)} ${esc(l.scaledFor(hh()))}</p>
- ${hiddenR().length?`<label class="f">${esc(AR()?'الأطباق المحذوفة':'Deleted dishes')}</label><p class="hint" style="margin-top:0">${esc(hiddenR().map(id=>{const x=R.find(r=>r.id===id);return x?rName(S.custom[id]||x):''}).filter(Boolean).join('، '))}</p><button class="btn sm" data-unhide>${esc(AR()?'أرجعها كلها':'Bring them all back')}</button>`:''}
+ ${hiddenR().length?`<label class="f">${esc(AR()?'الأطباق المحذوفة':'Deleted dishes')}</label><p class="hint" style="margin-top:0">${esc(hiddenR().map(id=>{const x=R.find(r=>r.id===id)||SH[id];return x?rName(S.custom[id]||x):''}).filter(Boolean).join('، '))}</p><button class="btn sm" data-unhide>${esc(AR()?'أرجعها كلها':'Bring them all back')}</button>`:''}
  <label class="f">${esc(l.weekStarts)}</label><div class="seg">${[6,0,1].map(v=>`<button data-ws="${v}" aria-pressed="${S.prefs.ws===v}">${esc(new Date(2026,0,4+((v+7)%7),12).toLocaleDateString(loc(),{weekday:'long'}))}</button>`).join('')}</div>`:''}
  <label class="f">${esc(l.notif)}</label><button class="btn p" data-push>${esc(l.notifOn)}</button><p class="hint" id="pushMsg">${/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone?esc(l.notifIOS):''}</p>
  <label class="f">${esc(l.household)}</label>${members.map(m=>`<div class="mem"><span>${esc(m.display_name||'—')}${m.user_id===uid?' ✓':''}</span><small class="hint" style="margin:0">${esc(m.role==='owner'?l.owner:l.memberL)}</small></div>`).join('')}
@@ -887,6 +890,12 @@ function openSettings(){const draw=()=>{const l=L();return sheetHead(esc(l.setti
  <input class="fi" id="am_u" dir="ltr" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="${esc(AR()?'اسم المستخدم':'Username')}" style="margin-bottom:6px">
  <input class="fi" id="am_p" dir="ltr" autocomplete="new-password" placeholder="${esc(AR()?'كلمة مرور مؤقتة (6 أحرف على الأقل)':'Temporary password (6+ characters)')}">
  <div class="acts" style="margin-top:8px"><button class="btn p sm" data-addmem>${esc(AR()?'أضف':'Add')}</button></div><p class="hint" id="am_msg"></p>`:''}
+ ${owner?`<label class="f">${esc(AR()?'عائلات تشارككم المكتبة':'Families sharing your recipe library')}</label>${FAM.length>1?FAM.map(f=>`<div class="mem"><span>${esc(f.name||'—')}${f.mine?' ✓':''}</span></div>`).join(''):''}${FAM.length>1?`<div class="row" style="margin-top:6px;gap:6px"><input class="fi" id="fam_me" value="${esc((FAM.find(f=>f.mine)||{}).name||'')}" aria-label="${esc(AR()?'اسم عائلتك':'Your family name')}" style="flex:1"><button class="btn sm" data-famname>${esc(AR()?'حفظ الاسم':'Save name')}</button></div>`:''}<p class="hint" style="margin-top:4px">${esc(AR()?'أضف عائلة أخرى: تشارككم الوصفات والصور، ولها خطتها وقائمة مشترياتها ومفضلاتها الخاصة. كل عائلة تعدّل وصفاتها فقط. اختر لصاحب الحساب اسم مستخدم وكلمة مرور مؤقتة.':'Add another family: they share your recipes and photos, and have their own plan, grocery list and favourites. Each family edits only its own recipes. Choose a username and a temporary password for the person who cooks.')}</p>
+ <input class="fi" id="af_f" placeholder="${esc(AR()?'اسم العائلة، مثلاً: عائلة سارة':'Family name, for example: Sara\'s family')}" style="margin-bottom:6px">
+ <input class="fi" id="af_n" placeholder="${esc(AR()?'اسم صاحب الحساب':'Their name')}" style="margin-bottom:6px">
+ <input class="fi" id="af_u" dir="ltr" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="${esc(AR()?'اسم المستخدم':'Username')}" style="margin-bottom:6px">
+ <input class="fi" id="af_p" dir="ltr" autocomplete="new-password" placeholder="${esc(AR()?'كلمة مرور مؤقتة (6 أحرف على الأقل)':'Temporary password (6+ characters)')}">
+ <div class="acts" style="margin-top:8px"><button class="btn p sm" data-addfam>${esc(AR()?'أضف العائلة':'Add family')}</button></div><p class="hint" id="af_msg"></p>`:''}
  ${owner&&joinCode?`<label class="f">${esc(l.invite)}</label><p class="hint" style="margin-top:0">${esc(l.inviteHint)}</p><input class="fi" dir="ltr" readonly value="${esc(inviteLink())}" aria-label="${esc(l.invite)}"><div class="acts" style="margin-top:8px"><button class="btn sm" data-copyinv>${esc(l.copyLink)}</button><a class="btn t sm" href="${esc(waLink(l.inviteWA(inviteLink())))}" target="_blank" rel="noopener">${esc(l.waSend)}</a></div>`:''}
  <label class="f">${esc(l.home)}</label><p class="hint" style="margin-top:0">${esc(l.homeHint)}</p>
  <div class="acts"><button class="btn o sm" data-signout>${esc(l.signOut)}</button></div>
@@ -899,6 +908,8 @@ function openSettings(){const draw=()=>{const l=L();return sheetHead(esc(l.setti
   else if('unhide' in t.dataset){S.prefs.hidden=[]}
   else if('push' in t.dataset){enablePush();return}
   else if('addmem' in t.dataset){addMember(t,()=>{sh.innerHTML=draw()});return}
+  else if('addfam' in t.dataset){addFamily(t,()=>{sh.innerHTML=draw()});return}
+  else if('famname' in t.dataset){const v=$('#fam_me').value.trim().slice(0,40);if(!v)return;t.disabled=true;sb.from('households').update({name:v}).eq('id',hid).then(async({error})=>{t.disabled=false;if(error){toast(AR()?'تعذّر الحفظ':'Could not save');return}const f=await sb.rpc('library_families');if(f.data)FAM=f.data;sh.innerHTML=draw();toast(AR()?'تم الحفظ':'Saved')});return}
   else if('copyinv' in t.dataset){navigator.clipboard.writeText(inviteLink()).then(()=>toast(L().linkCopied),()=>{});return}
   else if('signout' in t.dataset){sb.auth.signOut().then(()=>{try{localStorage.removeItem(LS)}catch(e){}location.reload()});return}
   else return;
@@ -921,11 +932,11 @@ $('#sheet').addEventListener('click',e=>{if(!cur)return;const t=e.target.closest
  if('reset' in t.dataset){const old=S.custom[id];dropRecipe(id);keep();render();toast(l.restored,()=>{putRecipe(old);openRecipe(id);render()});return}
  if(t.dataset.rate){const [rid,n]=t.dataset.rate.split('|');rate(rid,+n);return}
  if('cookmode' in t.dataset){openCook(id,cur.people);return}
- if('unphoto' in t.dataset){delete PH[id];keep();render();if(hid)sb.from('photos').delete().eq('household_id',hid).eq('recipe_id',id).then(()=>{});return}
+ if('unphoto' in t.dataset){delete PH[id];delete PHOWN[id];keep();render();if(hid)sb.from('photos').delete().eq('household_id',hid).eq('recipe_id',id).then(()=>{});return}
  if('hide' in t.dataset){S.prefs.hidden=[...hiddenR().filter(x=>x!==id),id];persist('prefs');closeSheet();render();toast(l.deleted,()=>{S.prefs.hidden=hiddenR().filter(x=>x!==id);persist('prefs');render()});return}
  if('del' in t.dataset){const old=S.custom[id];dropRecipe(id);closeSheet();render();toast(l.deleted,()=>{putRecipe(old);render()})}});
 $('#sheet').addEventListener('change',async e=>{const f=e.target;if(!f.matches||!f.matches('[data-photo]')||!cur)return;const file=f.files&&f.files[0];if(!file)return;const id=cur.id;
- try{const url=await shrinkPhoto(file);PH[id]=url;const y=$('#sheet').scrollTop;drawRecipe();$('#sheet').scrollTop=y;render();toast(AR()?'تم حفظ الصورة':'Photo saved');
+ try{const url=await shrinkPhoto(file);PH[id]=url;PHOWN[id]=1;const y=$('#sheet').scrollTop;drawRecipe();$('#sheet').scrollTop=y;render();toast(AR()?'تم حفظ الصورة':'Photo saved');
   if(hid){const {error}=await sb.from('photos').upsert({household_id:hid,recipe_id:id,data:url,updated_at:new Date().toISOString()});if(error)setMode('error')}}catch(x){toast(AR()?'تعذّر فتح الصورة':'Could not open that photo')}});
 async function shrinkPhoto(file){const bmp=await createImageBitmap(file);const m=560,sc=Math.min(1,m/Math.max(bmp.width,bmp.height));const w=Math.round(bmp.width*sc),h=Math.round(bmp.height*sc);
  const side=Math.min(w,h);const c=document.createElement('canvas');c.width=c.height=Math.min(side,480);const ctx=c.getContext('2d');const s0=Math.min(bmp.width,bmp.height);ctx.drawImage(bmp,(bmp.width-s0)/2,(bmp.height-s0)/2,s0,s0,0,0,c.width,c.height);
@@ -1060,6 +1071,14 @@ async function addMember(btn,redraw){const n=$('#am_n').value.trim(),u=$('#am_u'
  if(error){let e='';try{e=(await error.context.json()).error}catch(x){}msg(e==='taken'?(AR()?'اسم المستخدم مأخوذ، اختر غيره.':'That username is taken, pick another.'):(AR()?'تعذّرت الإضافة. حاول مرة أخرى.':'Could not add them. Please try again.'));return}
  const m=await sb.from('members').select('user_id,role,display_name').eq('household_id',hid);if(m.data){members=m.data;members.forEach(x=>names[x.user_id]=x.display_name||'')}
  redraw();$('#am_msg').textContent=(AR()?`تمت الإضافة ✓ اسم المستخدم: ${u} · كلمة المرور المؤقتة: ${p}`:`Added ✓ Username: ${u} · Temporary password: ${p}`)}
+async function addFamily(btn,redraw){const fn=$('#af_f').value.trim(),n=$('#af_n').value.trim(),u=$('#af_u').value.trim().toLowerCase(),p=$('#af_p').value;const msg=t=>{$('#af_msg').textContent=t};
+ if(!fn){msg(AR()?'اكتب اسم العائلة.':'Type the family name.');return}
+ if(!/^[a-z0-9_.-]{3,30}$/.test(u)){msg(AR()?'اسم المستخدم: 3 أحرف إنجليزية أو أرقام على الأقل، بدون مسافات.':'Username: at least 3 letters or numbers, no spaces.');return}
+ if(p.length<6){msg(AR()?'كلمة المرور 6 أحرف على الأقل.':'The password needs at least 6 characters.');return}
+ btn.disabled=true;const {error}=await sb.functions.invoke('add_member',{body:{family:fn,name:n,username:u,password:p}});btn.disabled=false;
+ if(error){let e='';try{e=(await error.context.json()).error}catch(x){}msg(e==='taken'?(AR()?'اسم المستخدم مأخوذ، اختر غيره.':'That username is taken, pick another.'):(AR()?'تعذّرت الإضافة. حاول مرة أخرى.':'Could not add the family. Please try again.'));return}
+ const f=await sb.rpc('library_families');if(f.data)FAM=f.data;
+ redraw();$('#af_msg').textContent=(AR()?`تمت إضافة ${fn} ✓ اسم المستخدم: ${u} · كلمة المرور المؤقتة: ${p}`:`Added ${fn} ✓ Username: ${u} · Temporary password: ${p}`)}
 function showChangePw(){const draw=()=>`<h2>${esc(AR()?'اختر كلمة مرور جديدة':'Choose a new password')}</h2><p>${esc(AR()?'هذه أول مرة تدخل فيها. غيّر كلمة المرور المؤقتة.':'This is your first sign-in. Please replace the temporary password.')}</p><div class="card"><form id="cp">
  <label class="f" for="cp1" style="margin-top:0">${esc(AR()?'كلمة المرور الجديدة (6 أحرف على الأقل)':'New password (at least 6 characters)')}</label><input class="fi" id="cp1" type="password" dir="ltr" minlength="6" required autocomplete="new-password">
  <label class="f" for="cp2">${esc(AR()?'أعد كتابتها':'Type it again')}</label><input class="fi" id="cp2" type="password" dir="ltr" minlength="6" required autocomplete="new-password">
@@ -1106,32 +1125,36 @@ function showSetup(code){
    try{localStorage.removeItem('sufra.join')}catch(e){}hid=data;await enter()})};
  gateOut(draw);bind();lastGate=()=>{applyLang();$('#main').querySelector('.gate').innerHTML=draw();bind()}}
 async function loadAll(){
- const [d,r,g,m,h,dn,ph,rt]=await Promise.all([
+ const [d,r,g,m,h,dn,ph,rt,fm]=await Promise.all([
   sb.from('docs').select('key,data').eq('household_id',hid),
-  sb.from('recipes').select('id,data').eq('household_id',hid),
+  sb.from('recipes').select('household_id,id,data'),
   sb.from('suggestions').select('by_user,date,recipe_id,created_at').eq('household_id',hid).gte('date',todayS()).order('created_at'),
   sb.from('members').select('user_id,role,display_name').eq('household_id',hid),
   sb.from('households').select('join_code').eq('id',hid).maybeSingle(),
   sb.from('denials').select('by_user,date,recipe_id,kind,created_at').eq('household_id',hid).gte('date',todayS()).order('created_at'),
-  sb.from('photos').select('recipe_id,data').eq('household_id',hid),
-  sb.from('ratings').select('recipe_id,user_id,stars').eq('household_id',hid)]);
+  sb.from('photos').select('household_id,recipe_id,data'),
+  sb.from('ratings').select('recipe_id,user_id,stars').eq('household_id',hid),
+  sb.rpc('library_families')]);
  if(d.error||r.error||g.error||m.error)throw d.error||r.error||g.error||m.error;
  members=m.data||[];names={};members.forEach(x=>names[x.user_id]=x.display_name||'');const mine=members.find(x=>x.user_id===uid);owner=!mine||mine.role==='owner';me_name=mine?mine.display_name:'';
  joinCode=h.data?h.data.join_code:'';
  const got={};(d.data||[]).forEach(x=>got[x.key]=x.data);
  for(const k of ['plan','groc','prefs']){ready[k]=true;if(got[k]){if(!tm[k])S[k]=norm(k,clone(got[k]))}else if(!loaded&&canWrite(k))write(k)}
- const c={};(r.data||[]).forEach(x=>{if(x.data&&x.data.id)c[x.data.id]=normCustom(clone(x.data))});
- if(!loaded&&owner&&!(r.data||[]).length&&Object.keys(S.custom).length){for(const id in S.custom)putRecipe(S.custom[id])}else S.custom=c;
- const sg={};(g.data||[]).forEach(x=>{sg[x.by_user]={by:x.by_user,date:x.date,id:x.recipe_id,at:Date.parse(x.created_at)}});S.sug=sg;if(rt&&rt.data){RT={};rt.data.forEach(x=>{(RT[x.recipe_id]=RT[x.recipe_id]||{})[x.user_id]=x.stars})}if(ph&&ph.data){PH={};ph.data.forEach(x=>PH[x.recipe_id]=x.data)}S.den=(dn.data||[]).map(x=>({by:x.by_user,date:x.date,id:x.recipe_id,kind:x.kind,at:Date.parse(x.created_at)}));
+ FAM=fm&&fm.data&&!fm.error?fm.data:[];
+ const mineR=(r.data||[]).filter(x=>!x.household_id||x.household_id===hid),sh={},shby={};
+ (r.data||[]).forEach(x=>{if(x.household_id&&x.household_id!==hid&&x.data&&x.data.id&&!isBuiltin(x.data.id)&&!sh[x.data.id]){sh[x.data.id]=normCustom(clone(x.data));shby[x.data.id]=x.household_id}});SH=sh;SHBY=shby;
+ const c={};mineR.forEach(x=>{if(x.data&&x.data.id)c[x.data.id]=normCustom(clone(x.data))});
+ if(!loaded&&owner&&!mineR.length&&Object.keys(S.custom).length){for(const id in S.custom)putRecipe(S.custom[id])}else S.custom=c;
+ const sg={};(g.data||[]).forEach(x=>{sg[x.by_user]={by:x.by_user,date:x.date,id:x.recipe_id,at:Date.parse(x.created_at)}});S.sug=sg;if(rt&&rt.data){RT={};rt.data.forEach(x=>{(RT[x.recipe_id]=RT[x.recipe_id]||{})[x.user_id]=x.stars})}if(ph&&ph.data){PH={};PHOWN={};ph.data.forEach(x=>{if(x.household_id&&x.household_id!==hid){if(!PH[x.recipe_id])PH[x.recipe_id]=x.data}});ph.data.forEach(x=>{if(!x.household_id||x.household_id===hid){PH[x.recipe_id]=x.data;PHOWN[x.recipe_id]=1}})}S.den=(dn.data||[]).map(x=>({by:x.by_user,date:x.date,id:x.recipe_id,kind:x.kind,at:Date.parse(x.created_at)}));
  ready.custom=true;loaded=true;saveLocal();setMode('cloud')}
 const reload=()=>{clearTimeout(rt);rt=setTimeout(()=>loadAll().then(render).catch(()=>setMode('error')),300)};
 function live(){const f='household_id=eq.'+hid;
  sb.channel('h-'+hid)
   .on('postgres_changes',{event:'*',schema:'public',table:'docs',filter:f},p=>{const n=p.new;if(n&&n.key&&n.data&&!tm[n.key]){S[n.key]=norm(n.key,clone(n.data));saveLocal();render()}})
-  .on('postgres_changes',{event:'*',schema:'public',table:'recipes',filter:f},reload)
+  .on('postgres_changes',{event:'*',schema:'public',table:'recipes'},reload)
   .on('postgres_changes',{event:'*',schema:'public',table:'suggestions',filter:f},reload)
   .on('postgres_changes',{event:'*',schema:'public',table:'denials',filter:f},reload)
-  .on('postgres_changes',{event:'*',schema:'public',table:'photos',filter:f},reload)
+  .on('postgres_changes',{event:'*',schema:'public',table:'photos'},reload)
   .on('postgres_changes',{event:'*',schema:'public',table:'ratings',filter:f},reload)
   .subscribe();
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reload()})}

@@ -91,8 +91,14 @@ Deno.serve(async (req) => {
     const plan = (p.data || {}) as { days?: Record<string, string>; guests?: Record<string, { extra?: string[] }> };
     const ids = [plan.days?.[tomorrow], ...(plan.guests?.[tomorrow]?.extra || [])].filter(Boolean) as string[];
     if (!ids.length) continue;
-    const { data: custom } = await admin.from("recipes").select("id,data").eq("household_id", p.household_id).in("id", ids);
-    const cmap = Object.fromEntries((custom || []).map((c) => [c.id, c.data]));
+    // Own recipes first, then ones shared by other families in the same library.
+    const { data: lib } = await admin.from("households").select("library_id").eq("id", p.household_id).maybeSingle();
+    const { data: fams } = await admin.from("households").select("id").eq("library_id", lib?.library_id || p.household_id);
+    const famIds = [p.household_id, ...(fams || []).map((f) => f.id)];
+    const { data: custom } = await admin.from("recipes").select("household_id,id,data").in("household_id", famIds).in("id", ids);
+    const cmap: Record<string, unknown> = {};
+    for (const c of custom || []) if (c.household_id !== p.household_id && !B[c.id] && !cmap[c.id]) cmap[c.id] = c.data;
+    for (const c of custom || []) if (c.household_id === p.household_id) cmap[c.id] = c.data;
     const en: string[] = [], ar: string[] = [], names: string[] = [];
     const seenFreezer = new Set<string>();
     for (const id of ids) {

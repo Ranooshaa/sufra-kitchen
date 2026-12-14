@@ -60,6 +60,8 @@ const B: Record<string, [string, string, string, string?, string?]> = {
   freekehchicken: ["Freekeh and rice with chicken", "فريكة ورز على دجاج", "chicken"],
   chickenmandi: ["Oven chicken mandi", "مندي دجاج بالفرن", "chicken", "Marinate the chicken in the mandi spices tonight.", "تبّل الدجاج ببهارات المندي الليلة."],
   butterchicken: ["Butter chicken", "بتر تشيكن", "chicken", "Marinate the chicken in yogurt and spices tonight.", "تبّل الدجاج بالزبادي والبهارات الليلة."],
+  molokhianaema: ["Minced molokhia with stuffed chicken", "ملوخية ناعمة ودجاج محشي", "chicken"],
+  molokhiawaraq: ["Whole-leaf molokhia with chicken", "ملوخية ورق ودجاج", "chicken"],
 };
 const FREEZER: Record<string, [string, string]> = {
   chicken: ["Take the chicken out of the freezer if it's frozen.", "أخرج الدجاج من الفريزر إذا كان مجمّداً."],
